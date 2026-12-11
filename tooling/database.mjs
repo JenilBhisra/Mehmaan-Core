@@ -113,7 +113,17 @@ async function backupSqlite() {
   console.log(JSON.stringify({ backup: destination, integrity: 'ok', tables: sqliteIntegrity(destination) }, null, 2));
 }
 
-async function check(expectedHost) {
+async function check(expectedHost, directOnly) {
+  if (directOnly) {
+    const direct = postgresUrl(process.env, 'PAL_DATABASE_DIRECT_URL');
+    if (!direct || !expectedHost || direct.hostname !== expectedHost || direct.pathname !== '/neondb' ||
+        !/^ep-[a-z0-9-]+\.[a-z0-9.-]+\.neon\.tech$/u.test(expectedHost) ||
+        expectedHost.split('.')[0].endsWith('-pooler') || (direct.port && direct.port !== '5432')) {
+      throw new DatabaseConfigError('Specify the verified direct Neon development host and PAL_DATABASE_DIRECT_URL.');
+    }
+    await inspectPostgres(direct, 'direct');
+    return;
+  }
   const adapter = applicationDatabase(process.env);
   const config = coreConfiguration(process.env);
   if (expectedHost) verifyDevelopmentTarget(process.env, expectedHost);
@@ -148,10 +158,10 @@ try {
   const [command, ...args] = process.argv.slice(2);
   const { values } = parseArgs({ args, options: {
     'development-host': { type: 'string' }, source: { type: 'string' }, role: { type: 'string' },
-    'dry-run': { type: 'boolean' }, apply: { type: 'boolean' },
+    'dry-run': { type: 'boolean' }, apply: { type: 'boolean' }, 'direct-only': { type: 'boolean' },
   } });
   if (values.apply && values['dry-run']) throw new DatabaseConfigError('Choose apply or dry-run.');
-  if (command === 'check') await check(values['development-host']);
+  if (command === 'check') await check(values['development-host'], values['direct-only']);
   else if (command === 'migrate') await migrate(values['development-host']);
   else if (command === 'backup-sqlite') await backupSqlite();
   else if (['migrate-sqlite', 'provision-core', 'grant-pal-runtime'].includes(command)) {

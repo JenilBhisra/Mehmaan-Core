@@ -27,6 +27,7 @@ try {
     const password = randomBytes(32).toString('hex');
     const env = { ...process.env, PAL_DATABASE_URL: target.href, PAL_ACCESS_MODE: 'hotel',
       PAL_MODE: 'demo', PAL_RECEPTION_PASSWORD: password, MEHMAAN_CORE_ENABLED: 'true',
+      PAL_PREINITIALIZED: '0', PAL_DATABASE_DIRECT_URL: '', MEHMAAN_CORE_DATABASE_URL: '',
       PAL_WORKER_ACCOUNTS: JSON.stringify({ fixture: createHash('sha256').update(password).digest('hex') }),
       MEHMAAN_CORE_DEV_HOST: '127.0.0.1', MEHMAAN_SIMULATION: '', RESEND_API_KEY: '', SARVAM_API_KEY: '',
       GROQ_API_KEY: '', MEHMAAN_BLOCK_SPEECH_NETWORK: '1', NEXT_TELEMETRY_DISABLED: '1' };

@@ -33,6 +33,8 @@ async function withServer(connection, access, work) {
   ], {
     env: {
       ...process.env, PAL_MODE: 'demo', PAL_ACCESS_MODE: access, PAL_DATABASE_URL: connection,
+      PAL_PREINITIALIZED: developmentHost ? '1' : '0', PAL_DATABASE_DIRECT_URL: '',
+      MEHMAAN_CORE_DATABASE_URL: '', MEHMAAN_CORE_ENABLED: 'false',
       PAL_DB_PATH: join(process.cwd(), 'package.json', 'disabled.sqlite'),
       MEHMAAN_SIMULATION: '', MEHMAAN_BLOCK_SPEECH_NETWORK: '1',
       RESEND_API_KEY: '', SARVAM_API_KEY: '', GROQ_API_KEY: '', NEXT_TELEMETRY_DISABLED: '1',

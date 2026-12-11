@@ -16,7 +16,8 @@ const server = spawn(process.execPath, [
   'node_modules/next/dist/bin/next', 'start', '-H', '127.0.0.1', '-p', String(port),
 ], {
   env: { ...process.env, MEHMAAN_MOCK_VIDEO_BUILD: '1', MEHMAAN_MOCK_ECHO_LOG: echoLog, MEHMAAN_BLOCK_SPEECH_NETWORK: '1',
-    PAL_MODE: 'live', PAL_DB_PATH: join(fixtureDir, 'pal.sqlite'), PAL_DATABASE_URL: '',
+    PAL_MODE: 'live', PAL_ACCESS_MODE: 'demo', PAL_DB_PATH: join(fixtureDir, 'pal.sqlite'), PAL_DATABASE_URL: '',
+    PAL_DATABASE_DIRECT_URL: '', MEHMAAN_CORE_DATABASE_URL: '', MEHMAAN_CORE_ENABLED: 'false', RESEND_API_KEY: '',
     TAVUS_GUEST_API_KEY: 'mock-guest', TAVUS_GUEST_PAL_ID: 'mock-guest', TAVUS_STAFF_API_KEY: 'mock-staff',
     TAVUS_STAFF_PAL_ID: 'mock-staff', GROQ_API_KEY: '', SARVAM_API_KEY: 'mock-speech', NEXT_TELEMETRY_DISABLED: '1' },
 });

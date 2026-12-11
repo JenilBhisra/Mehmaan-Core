@@ -32,13 +32,15 @@ const proxyAddress = 'http://127.0.0.1:8054';
 const artifacts = '.mehmaan/phase3-evidence/' + name;
 mkdirSync(artifacts, { recursive: true });
 const env = { ...process.env, PAL_DATABASE_URL: target.href, PAL_ACCESS_MODE: 'demo', PAL_MODE: 'demo',
+  PAL_PREINITIALIZED: '0', PAL_DATABASE_DIRECT_URL: '',
   PAL_RECEPTION_PASSWORD: password, PAL_WORKER_ACCOUNTS: JSON.stringify({ fixture: digest(workerPassword) }),
   MEHMAAN_CORE_DATABASE_URL: runtime.href, MEHMAAN_CORE_ENABLED: 'true', MEHMAAN_CORE_DEV_HOST: '127.0.0.1',
   MEHMAAN_CORE_SERVICE_URL: proxyAddress, MEHMAAN_CORE_SERVICE_TOKEN: randomBytes(32).toString('hex'),
   MEHMAAN_CORE_VAANI_MODE: 'development', MEHMAAN_CORE_DEMO_PERSONA: 'business', MEHMAAN_CORE_DEMO_HOUR: '8',
   MEHMAAN_CORE_MAYA_MODE: 'shadow',
   MEHMAAN_CONTINUOUS_LEARNING: phase5 ? 'development' : 'off',
-  MEHMAAN_ARTIFACT_ROOT: artifacts + '/models', MEHMAAN_SIMULATION: '', RESEND_API_KEY: '',
+  MEHMAAN_CORE_HOSTED: 'false', MEHMAAN_ARTIFACT_ROOT: artifacts + '/models',
+  MEHMAAN_ARTIFACT_SHARED_ROOT: '', MEHMAAN_ARTIFACT_S3_BUCKET: '', MEHMAAN_SIMULATION: '', RESEND_API_KEY: '',
   SARVAM_API_KEY: '', GROQ_API_KEY: '', MEHMAAN_BLOCK_SPEECH_NETWORK: '1', NEXT_TELEMETRY_DISABLED: '1',
   OPENBLAS_NUM_THREADS: '1', OMP_NUM_THREADS: '1',
 };

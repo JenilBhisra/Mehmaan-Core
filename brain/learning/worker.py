@@ -181,6 +181,7 @@ def run():
     worker = new_worker()
     cursor = ("", "")
     outcome_tick = 0
+    ready = False
     idle_delay = 3 if os.getenv("MEHMAAN_CORE_HOSTED") == "true" else 1
     with create_pool(Settings.load()) as pool:
         while not stop.is_set():
@@ -191,6 +192,9 @@ def run():
                         WHERE (scope_kind,scope_id)>(%s::text,%s::text)
                         ORDER BY scope_kind,scope_id LIMIT 12
                     """, cursor).fetchall()
+                if not ready:
+                    LOG.info("learning_worker_ready")
+                    ready = True
                 for row in scopes:
                     if stop.is_set():
                         break
