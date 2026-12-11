@@ -1,0 +1,36 @@
+**
+!Dockerfile.core
+!package.json
+!package-lock.json
+!brain/
+!brain/*.py
+!brain/requirements.txt
+!brain/learning/
+!brain/learning/*.py
+brain/learning/test_*.py
+!brain/memory/
+!brain/memory/*.py
+!config/
+!config/hotel/
+!config/hotel/mehmaan-layout.json
+!ROS2 Simulation/
+!ROS2 Simulation/ws/
+!ROS2 Simulation/ws/src/
+!ROS2 Simulation/ws/src/mehmaan_hotel/
+!ROS2 Simulation/ws/src/mehmaan_hotel/config/
+!ROS2 Simulation/ws/src/mehmaan_hotel/config/ground-floor.json
+!ROS2 Simulation/ws/src/mehmaan_hotel/config/upper-gallery.json
+!lib/
+!lib/inventory.ts
+!lib/food-facts.ts
+!lib/hotel/
+!lib/hotel/layout.ts
+!lib/voice/
+!lib/voice/parse.ts
+!lib/voice/escalation-phrases.ts
+!workflows/
+!workflows/guest-data/
+!workflows/guest-data/property-guide.ts
+!workflows/guest-data/room-service-menu.ts
+!tooling/
+!tooling/phase2-intent-baseline.cjs

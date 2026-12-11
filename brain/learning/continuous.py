@@ -7,7 +7,6 @@ import os
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from psycopg.types.json import Jsonb
-from scipy.stats import chi2_contingency
 
 from ..database import scoped
 from ..memory.dataset_adapter import MIN_PER_LABEL, readiness, recommendation_evidence
@@ -144,6 +143,8 @@ def monitoring(db):
 
 
 def item_drift(recent, reference):
+    from scipy.stats import chi2_contingency
+
     n, m = sum(recent.values()), sum(reference.values())
     keys = sorted(recent.keys() | reference.keys())
     if min(n, m) < 30:

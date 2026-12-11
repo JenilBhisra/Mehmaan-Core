@@ -69,7 +69,7 @@ def mount(app, authorize):
             if not model:
                 return {'fallback': 'No approved demand model is active in this hotel scope.'}
             try:
-                bundle = load_model(model)
+                bundle = load_model(model, inference=True)
             except (OSError, ValueError, ImportError):
                 return {'fallback': 'The active demand artifact is unavailable or incompatible.'}
             started = perf_counter()

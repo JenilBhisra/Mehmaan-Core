@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from .datasets import HotelConfig, generate
 from .models import fit
-from .registry import joblib, numpy, scipy, __version__
+from .storage import dependencies
 from .storage import encoded_model, load_model, model_path, publish, shared_key
 from .continuous import item_drift
 from collections import Counter
@@ -52,8 +52,7 @@ class ContinuousTests(TestCase):
                 target = Path(env["MEHMAAN_ARTIFACT_SHARED_ROOT"]) / shared_key(path)
                 checksum = publish(path, encoded_model(bundle))
                 row = {"model_id": model, "model_task": "demand", "version": 1, "serializer": "joblib",
-                       "artifact_checksum": checksum, "dependency_metadata": {"schema": 1, "scikit_learn": __version__,
-                           "numpy": numpy.__version__, "scipy": scipy.__version__, "joblib": joblib.__version__}}
+                       "artifact_checksum": checksum, "dependency_metadata": dependencies()}
                 sample = {"item": "chai", "weekday": 4, "occupancy": .7, "scenario": "normal", "recent_mean": 7, "last_week": 8}
                 expected = bundle["estimator"].predict([sample]).tolist()
                 reader = {"MEHMAAN_ARTIFACT_ROOT": str(root / "reader"), "MEHMAAN_ARTIFACT_SHARED_WRITER": "0"}

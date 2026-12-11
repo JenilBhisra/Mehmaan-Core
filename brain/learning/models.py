@@ -3,14 +3,6 @@ from collections import defaultdict
 from subprocess import run
 from time import perf_counter
 
-from sklearn import __version__
-from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
-from sklearn.feature_extraction import DictVectorizer
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import (accuracy_score, average_precision_score, classification_report, confusion_matrix,
-                             f1_score, mean_absolute_error, precision_score, recall_score)
-from sklearn.pipeline import make_pipeline
 from threadpoolctl import threadpool_limits
 
 ALGORITHMS = {"intent": "Character TF-IDF + logistic regression", "recommendation": "Random forest classifier",
@@ -24,6 +16,13 @@ def inputs(task, records):
 
 
 def fit(task, dataset):
+    from sklearn import __version__
+    from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
+    from sklearn.feature_extraction import DictVectorizer
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import make_pipeline
+
     train = [row for row in dataset["tasks"][task] if row["split"] == "train"]
     seed = dataset["config"]["seed"]
     start = perf_counter()
@@ -62,6 +61,9 @@ def baseline(task, values, bundle):
 
 
 def evaluate(task, dataset, bundle, split="test"):
+    from sklearn.metrics import (accuracy_score, average_precision_score, classification_report,
+                                 confusion_matrix, f1_score, mean_absolute_error, precision_score, recall_score)
+
     rows = [row for row in dataset["tasks"][task] if row["split"] == split]
     x, y = inputs(task, rows), [row["label"] for row in rows]
     with threadpool_limits(limits=1):

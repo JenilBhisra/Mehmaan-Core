@@ -1,5 +1,6 @@
 """Bounded leased processing. Run with python -m brain.worker."""
 import logging
+import os
 import signal
 from threading import Event
 from uuid import uuid4
@@ -98,7 +99,8 @@ def run():
         signal.signal(sig, lambda *_: stop.set())
     worker = str(uuid4())
     cursor = ("", "")
-    delay = 1
+    idle_delay = 3 if os.getenv("MEHMAAN_CORE_HOSTED") == "true" else 1
+    delay = idle_delay
     with create_pool(Settings.load()) as pool:
         LOG.info("worker_started")
         while not stop.is_set():
@@ -124,7 +126,7 @@ def run():
                             retry(pool, *cursor, item["event_id"], worker)
                 if not scopes:
                     cursor = ("", "")
-                delay = 1
+                delay = idle_delay
             except Exception as error:
                 LOG.warning("worker_unavailable class=%s", type(error).__name__)
                 delay = min(delay * 2, 30)

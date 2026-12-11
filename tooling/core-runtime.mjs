@@ -14,7 +14,7 @@ async function saveSecret(url) {
   await writeFile(secretFile, `MEHMAAN_CORE_DATABASE_URL=${url.href}\n`, { flag: 'wx', mode: 0o600 });
 }
 
-async function verifyRole(client) {
+export async function verifyRole(client) {
   const { rows: [result] } = await client.query(`
     SELECT rolname, rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, rolbypassrls, rolinherit,
       EXISTS(SELECT 1 FROM pg_auth_members WHERE member=r.oid) AS memberships,
@@ -59,11 +59,12 @@ async function verifyRole(client) {
       phaseTwo && ['training_jobs','brain_training_runs'].includes(entry.relname) ||
       phaseThree && entry.relname === 'brain_memories' || entry.relname === 'learning_controls';
     const learning = phaseTwo && ['training_jobs','brain_training_runs','brain_datasets','brain_evaluations','brain_predictions'].includes(entry.relname);
-    return entry.broad_write !== broadUpdate || entry.can_read !== (queue || phaseRead || learning ||
+    const scenario = entry.relname === 'brain_simulation_runs';
+    return entry.broad_write !== broadUpdate || entry.can_read !== (queue || phaseRead || learning || scenario ||
       phaseThree && entry.relname === 'brain_memories' || ['closed_memory_stays','learning_controls','prediction_outcomes'].includes(entry.relname)) ||
-      entry.can_insert !== (queue || phaseInsert || learning || phaseTwo && entry.relname === 'brain_models' ||
+      entry.can_insert !== (queue || phaseInsert || learning || scenario || phaseTwo && entry.relname === 'brain_models' ||
         phaseThree && ['brain_memories','brain_feedback'].includes(entry.relname) || entry.relname === 'brain_governance_audit') ||
-      entry.can_update !== (entry.relname === 'brain_outbox' || broadUpdate || phaseTwo && entry.relname === 'brain_models');
+      entry.can_update !== (entry.relname === 'brain_outbox' || broadUpdate || scenario || phaseTwo && entry.relname === 'brain_models');
   })) throw new DatabaseConfigError('CORE runtime table grants differ from the expected grants.');
   return { ...result, tableGrantsVerified: grants.length };
 }
