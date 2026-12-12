@@ -69,7 +69,7 @@ export default function Simulation({initial,selected,embedded=false,viewButtons,
         const offline:Snapshot={...current.current,link:'offline', robot:null, standalone:undefined, fleet:undefined, inspection:undefined};
         current.current=offline;setData(offline);engine.current?.update(offline);
       }
-      if(live)timer=setTimeout(poll,300);
+      if(live)timer=setTimeout(poll,220);
     }
     void poll();return()=>{live=false;clearTimeout(timer);stop.abort();};
   },[endpoint,home,initial.actor]);
@@ -111,27 +111,29 @@ export default function Simulation({initial,selected,embedded=false,viewButtons,
     {!embedded && <header className={styles.header}><Link href="/" prefetch={false} className={styles.brand}>Mehmaan</Link><a className={styles.back} href={back}>← {staff?'Order queue':'My Fleet'}</a></header>}
     <div className={styles.intro}><div><span className={styles.kicker}>{staff?'Staff operations':'Guest services'} / Simulation</span>
       <h1>{staff?floorNames[data.floorRobot ?? 'robot_1']:`Room ${destination ?? ''}`}</h1></div><span className={styles.signal} data-live={live}>{status}</span></div>
-    {data.lidarAllowed && !selected && <nav className={styles.floors} aria-label="Live robot floors">
+    {data.fleet && !selected && <nav className={styles.floors} aria-label="Live robot floors">
       {robots.map(id=>{const robot=data.fleet?.find(r=>r.id===id);return <button type="button" key={id} aria-pressed={floor===id} onClick={()=>switchFloor(id)}>
         <strong>Robot {id.slice(-1)}</strong> {floorNames[id]} · {id.slice(-1)}01–{id.slice(-1)}08
         <small>{robot ? robot.label+' · '+robot.pending.length+' pending' : 'Awaiting update'}</small>
       </button>;})}
     </nav>}
     <div ref={frame} className={styles.liveFrame}>
-      <section className={styles.stage+' '+hotelStyles.stage} aria-label="Live hotel view">
-        <div className={styles.canvas+' '+hotelStyles.canvas} ref={host}/>
-        {fallback && <div className={styles.fallback}>3D view unavailable · Live delivery status below</div>}
-        <div className={styles.camera} role="group" aria-label="Camera mode">
-          <button type="button" aria-pressed={fullscreen} onClick={()=>void toggleFullscreen()}>{fullscreen?'Exit fullscreen':'Fullscreen'}</button>
-          {viewButtons}
-          {!fallback && <>
-          {data.lidarAllowed && <button aria-pressed={lidar} onClick={()=>setLidar(!lidar)}>LiDAR view</button>}
-          <button aria-pressed={camera===home} onClick={()=>setMode(home)}>{staff?'Overview':'Room view'}</button>
-          <button aria-pressed={camera==='follow'} disabled={!data.robot||!live} onClick={()=>setMode('follow')}>Follow robot</button>
-          <button aria-pressed={camera==='onboard'} disabled={!data.robot||!live} onClick={()=>setMode('onboard')}>Robot POV</button></>}</div>
-        {(staff || camera==='follow') && <span className={styles.caption}>{camera==='follow'?'Robot '+(data.floorRobot ?? 'robot_1').slice(-1):destination ? 'Room ' + destination : floorNames[data.floorRobot ?? 'robot_1']+' gallery'}</span>}
-        {staff && lidar && <LidarView lidar={live ? data.lidar : undefined} recovery={live ? station?.active?.reason : undefined} />}
-      </section>
+      <div className={styles.visuals}>
+        <section className={styles.stage+' '+hotelStyles.stage} aria-label="Live hotel view">
+          <div className={styles.canvas+' '+hotelStyles.canvas} ref={host}/>
+          {fallback && <div className={styles.fallback}>3D view unavailable · Live delivery status below</div>}
+          <div className={styles.camera} role="group" aria-label="Camera mode">
+            <button type="button" aria-pressed={fullscreen} onClick={()=>void toggleFullscreen()}>{fullscreen?'Exit fullscreen':'Fullscreen'}</button>
+            {data.lidarAllowed && <button type="button" aria-pressed={!!lidar} onClick={()=>setLidar(!lidar)}>LiDAR view</button>}
+            {viewButtons}
+            {!fallback && <>
+            <button aria-pressed={camera===home} onClick={()=>setMode(home)}>{staff?'Overview':'Room view'}</button>
+            <button aria-pressed={camera==='follow'} disabled={!data.robot||!live} onClick={()=>setMode('follow')}>Follow robot</button>
+            <button aria-pressed={camera==='onboard'} disabled={!data.robot||!live} onClick={()=>setMode('onboard')}>Robot POV</button></>}</div>
+          {(staff || camera==='follow') && <span className={styles.caption}>{camera==='follow'?'Robot '+(data.floorRobot ?? 'robot_1').slice(-1):destination ? 'Room ' + destination : floorNames[data.floorRobot ?? 'robot_1']+' gallery'}</span>}
+        </section>
+        {data.lidarAllowed && lidar && <LidarView lidar={live ? data.lidar : undefined} recovery={live ? station?.active?.reason : undefined} />}
+      </div>
       <section className={styles.ticket} aria-label="Delivery status"><div className={styles.block}><span className={styles.kicker}>Delivery status</span>
         <h2>{title}</h2><p>{live?(data.corridorWait ? 'Waiting for the corridor to clear.' : stage==='outbound' && order ? 'The delivery robot is travelling to Room ' + order.room + '.' : detail):data.link==='offline'?'Live telemetry is stale or missing. Waiting for a verified pose.':data.link==='busy'?'The delivery robot is reserved.': 'Waiting for verified telemetry to resume.'}</p></div>
         {live && !data.robot && <p>No verified robot pose available.</p>}

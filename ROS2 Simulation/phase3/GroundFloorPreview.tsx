@@ -9,6 +9,7 @@ import ArchitecturalView from '../phase4a/ArchitecturalView';
 
 import type { View } from '../phase4a/viewer';
 import { views } from '../phase4a/views';
+import { floorView, robots, type RobotId } from '../phase4b/routes';
 import styles from './simulation.module.css';
 
 export function GroundFloorReplay() {
@@ -24,6 +25,7 @@ export default function GroundFloorPreview() {
   const [selected, setSelected] = useState<View | 'live' | 'replay'>('live');
   const [previous, setPrevious] = useState<'live' | 'replay'>('live');
   const [liveMode, setLiveMode] = useState<'overview' | 'follow' | 'lidar'>('overview');
+  const [liveFloor, setLiveFloor] = useState<RobotId>();
   const [initial, setInitial] = useState<Snapshot>();
   const [failed, setFailed] = useState(false);
   const role = actor?.role === 'guest' ? 'guest' : 'staff';
@@ -34,19 +36,24 @@ export default function GroundFloorPreview() {
   useEffect(() => {
     if (!showLive) return;
     const abort = new AbortController();
-    fetch('/api/simulation/' + role, { cache: 'no-store', signal: abort.signal }).then(async response => {
+    fetch('/api/simulation/' + role + (liveFloor ? '?robot=' + liveFloor : ''), { cache: 'no-store', signal: abort.signal }).then(async response => {
       if (!response.ok) throw Error();
       const data: Snapshot = await response.json();
       if (!abort.signal.aborted && data.actor === actor?.id) { setInitial(data); setFailed(false); }
     }).catch(() => { if (!abort.signal.aborted) setFailed(true); });
     return () => abort.abort();
-  }, [role, actor?.id, showLive]);
+  }, [role, actor?.id, showLive, liveFloor]);
   const floorButtons = reception && views.map(view =>
     <button type="button" key={view.id} aria-pressed={model?.id === view.id} onClick={() => {
       if (!model) setPrevious(showLive ? 'live' : 'replay');
       setSelected(view.id);
     }}>{view.title}</button>);
   function openLive(mode: typeof liveMode) {
+    if (!showLive) {
+      setInitial(undefined);
+      setFailed(false);
+      setLiveFloor(robots.find(id => floorView[id] === selected));
+    }
     setLiveMode(mode);
     setSelected('live');
   }

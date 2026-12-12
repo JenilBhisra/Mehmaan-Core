@@ -30,7 +30,7 @@ controller_server:
       yaw_goal_tolerance: 0.075
     FollowPath:
       plugin: nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
-      desired_linear_vel: 0.42
+      desired_linear_vel: 0.48
       lookahead_dist: 0.42
       use_velocity_scaled_lookahead_dist: false
       rotate_to_heading_angular_vel: 0.65

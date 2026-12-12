@@ -1,3 +1,4 @@
+import styles from '../phase3/simulation.module.css';
 import type { Snapshot } from '../phase3/types';
 
 export default function LidarView({lidar,recovery}: Pick<Snapshot,'lidar'> & {recovery?:string}) {
@@ -15,7 +16,7 @@ export default function LidarView({lidar,recovery}: Pick<Snapshot,'lidar'> & {re
     behavior==='Slowing near an obstacle'?'Object within 0.72 m caution band':
     behavior==='Following the Nav2 path'&&lidar?.recent?`Last encounter · ${lidar.recent} (cleared)`:
     lidar?.recent?`Last encounter · ${lidar.recent}`:undefined;
-  return <aside style={{position:'absolute',right:8,bottom:8,width:'min(38%,216px)',background:'#102624f5',color:'#fff4da',borderRadius:12,padding:10,border:'1px solid #fff4da1f'}}>
+  return <aside className={styles.lidarPanel} aria-label="Live LiDAR scan">
     <strong>LiDAR · robot forward ↑</strong>
     <svg viewBox="-2 -2 4 4" style={{display:'block',width:'100%'}} aria-label="Measured scan and Nav2 plan">
       {[.5,1,1.5,2].map(r=><circle key={r} r={r} fill="none" stroke="#546f69" strokeWidth=".008"/>)}

@@ -10,10 +10,10 @@ import { floors, isRoom, type Room } from '../../lib/hotel/layout';
 export type View = 'exterior' | 'ground' | 'first' | 'second';
 const sections = Object.fromEntries([['exterior', -1], ...floors.map(floor => [floor.id, floor.index])]) as Record<View, number>;
 
-export function mountHotel(host: HTMLElement, selectRoom?: (room: Room) => void) {
-  const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
-  renderer.shadowMap.enabled = true;
+export function mountHotel(host: HTMLElement, selectRoom?: (room: Room) => void, live = false) {
+  const renderer = new T.WebGLRenderer({ alpha: true, antialias: !live, powerPreference: live ? 'high-performance' : 'low-power' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, live ? 1.25 : 1.65));
+  renderer.shadowMap.enabled = !live;
   renderer.shadowMap.type = T.PCFShadowMap;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
@@ -82,8 +82,18 @@ export function mountHotel(host: HTMLElement, selectRoom?: (room: Room) => void)
   let tween: { pos: T.Vector3; target: T.Vector3; zoom?: number } | null = null;
   let lastFrame='', lastStage='', departurePulseAt=0, inEncounter=false;
 
+  let motion: { started: number; duration: number; from: number[]; to: number[] } | undefined;
+
   function draw() {
     frame = 0;
+    if (motion) {
+      const { from, to, started, duration } = motion;
+      const t = Math.min(1, (performance.now() - started) / duration);
+      placeRobot(T.MathUtils.lerp(from[0], to[0], t), T.MathUtils.lerp(from[1], to[1], t),
+        T.MathUtils.lerp(from[2], to[2], t), T.MathUtils.lerp(from[3], to[3], t));
+      if (t < 1) schedule();
+      else motion = undefined;
+    }
     const { measured } = hotel;
     if(shot){
       lens.position.copy(camera.position);lens.lookAt(controls.target);
@@ -224,23 +234,39 @@ export function mountHotel(host: HTMLElement, selectRoom?: (room: Room) => void)
     }
     controls.update(); resize();
   }
-  function showSample(sample: { pose: number[]; lid: number; stage?: string; destination?:string; battery?:number; encounter?:boolean }) {
+  function placeRobot(x: number, y: number, yaw: number, lid: number) {
+    const { robot, hinge } = hotel.measured;
+    if(robot.visible){
+      const travel=(x-robot.position.x)*Math.cos(yaw)+(y+robot.position.z)*Math.sin(yaw);
+      const turn=Math.atan2(Math.sin(yaw-robot.rotation.y),Math.cos(yaw-robot.rotation.y));
+      if(Math.abs(travel)<.8) hotel.measured.wheels.forEach((w,i)=>{w.rotation.z-=(travel+(i===0?1:-1)*turn*.14)/.08;});
+    }
+    robot.visible = true; robot.position.set(x, .018, -y);
+    robot.rotation.y = yaw; hinge.rotation.z = lid;
+    if(onboard)updateLens();
+    if (following && !manual) {
+      robot.getWorldPosition(focusRobot); focusRobot.y += .61;
+      const desiredPos = focusRobot.clone().add(followOffset(lastStage, inEncounter));
+      if (reduced.matches) {
+        camera.position.add(focusRobot.clone().sub(controls.target)); controls.target.copy(focusRobot);
+      } else {
+        tween = { pos: desiredPos, target: focusRobot.clone() };
+      }
+      controls.update();
+    }
+  }
+  function showSample(sample: { pose: number[]; lid: number; stage?: string; destination?:string; battery?:number; encounter?:boolean }, duration = 0) {
     const { robot, hinge } = hotel.measured;
     const [x, y, yaw] = sample.pose;
     const level = sections[view];
     if (level < 0) return;
     // Ignore sub-millimetre sensor jitter when parked; camera input still redraws immediately.
     const key=[level,x.toFixed(3),y.toFixed(3),yaw.toFixed(3),sample.lid.toFixed(3),sample.stage,
-      sample.destination,sample.battery==null?'':Math.round(sample.battery)].join('/');
-    if(robot.visible && lastFrame===key)return;
+      sample.destination,Boolean(sample.encounter),sample.battery==null?'':Math.round(sample.battery)].join('/');
+    if (robot.visible && lastFrame === key && (duration > 0 || !motion)) return;
     lastFrame=key;
     if (robot.parent !== hotel.levels[level]) hotel.levels[level].add(robot);
     robotPin.textContent = 'Robot ' + (level + 1);
-    if(robot.visible){
-      const travel=(x-robot.position.x)*Math.cos(yaw)+(y+robot.position.z)*Math.sin(yaw);
-      const turn=Math.atan2(Math.sin(yaw-robot.rotation.y),Math.cos(yaw-robot.rotation.y));
-      if(Math.abs(travel)<.8) hotel.measured.wheels.forEach((w,i)=>{w.rotation.z-=(travel+(i===0?1:-1)*turn*.14)/.08;});
-    }
     const stage=sample.stage ?? '';
     const encounter=Boolean(sample.encounter);
     if (stage !== lastStage) {
@@ -252,22 +278,22 @@ export function mountHotel(host: HTMLElement, selectRoom?: (room: Room) => void)
     const badge=sample.destination?'Room '+sample.destination:stage==='docked'?'Docked':'In service';
     hotel.measured.display(badge+(sample.battery==null?'':' · '+Math.round(sample.battery)+'%'),
       stage==='recovery'?'#ffa875':waiting?'#f1d181':stage==='docked'?'#86e3b2':'#80dbed');
-    robot.visible = true; robot.position.set(x, .018, -y);
-    robot.rotation.y = yaw; hinge.rotation.z = sample.lid;
-    if(onboard)updateLens();
-    if (following && !manual) {
-      robot.getWorldPosition(focusRobot); focusRobot.y += .61;
-      const desiredPos = focusRobot.clone().add(followOffset(stage, encounter));
-      if (reduced.matches) {
-        camera.position.add(focusRobot.clone().sub(controls.target)); controls.target.copy(focusRobot);
-      } else {
-        tween = { pos: desiredPos, target: focusRobot.clone() };
-      }
-      controls.update();
+    const distance = Math.hypot(x - robot.position.x, y + robot.position.z);
+    if (duration > 0 && robot.visible && distance < 0.8) {
+      // Interpolate only between measured poses, including the shortest rotation across ±π.
+      const startYaw = robot.rotation.y;
+      const turn = Math.atan2(Math.sin(yaw - startYaw), Math.cos(yaw - startYaw));
+      motion = { started: performance.now(), duration,
+        from: [robot.position.x, -robot.position.z, startYaw, hinge.rotation.z],
+        to: [x, y, startYaw + turn, sample.lid] };
+    } else {
+      motion = undefined;
+      placeRobot(x, y, yaw, sample.lid);
     }
     schedule();
   }
   function endReplay() {
+    motion = undefined;
     followRobot(false);
     hotel.measured.robot.visible = false;
     schedule();

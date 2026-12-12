@@ -420,7 +420,7 @@ browser frames. Its playback duration is independent of ROS simulation time.
 
 ## Phase 4B.1 · LiDAR and corridor encounters
 
-Open **Reception → Fleet → LiDAR view** to display the measured scan in robot coordinates. Forward is up. The dashed sector monitors crossing motion, the amber and red bands show the velocity gate, and the gold line shows the current Nav2 path. A stale feed hides the scan. The overlay starts closed and is available to Reception. Guests can see a corridor wait for their own active delivery.
+Open **Reception → Fleet → LiDAR view** to display the measured scan in robot coordinates. Forward is up. The dashed sector monitors crossing motion, the amber and red bands show the velocity gate, and the gold line shows the current Nav2 path. A stale feed hides the scan. The scan panel opens alongside the live model and also works when WebGL is unavailable. Reception can select a floor. Workers see scans for their visible live robot. Guests can see a corridor wait for their own active delivery.
 
 To run an isolated headless demo, use these environment settings in both terminals from the checkout root. Keep the normal hotel on its existing domain. Build once before sourcing the workspace.
 

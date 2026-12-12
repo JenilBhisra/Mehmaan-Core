@@ -43,7 +43,7 @@ export async function snapshot(role: string, selected: string | null, requestedR
     const link = standalone ? 'ready' : robotConnection(scope, id);
     const destination = actor.role === 'guest' ? actor.room :
       standalone ? standalone.destination : order?.ros ? order.room : undefined;
-    const diagnostics = actor.role === 'staff' || missionPose ? staffLidar(scope, id) : undefined;
+    const diagnostics = actor.role === 'staff' || missionPose || standalone ? staffLidar(scope, id) : undefined;
     const fleetById=hotel && actor.role === 'staff' ? projectHotelFleet(doc).fleet : [];
     const kitchen=actor.role==='staff' && orders.some(o=>o.claimedBy && !o.fulfillmentIssue &&
       (o.phase==='QUEUED'||['loading','dispatch','load'].includes(o.ros?.stage ?? '')) &&
@@ -70,7 +70,7 @@ export async function snapshot(role: string, selected: string | null, requestedR
       return {id,label:station.label,room:station.room,...queueOverview(doc.state,id)};
     }) : undefined,
       inspection: actor.role === 'worker' && order && inspectionAvailable(scope,order) ?
-        (order.ros?.requestedCollection ? 'collected' : 'undelivered') : undefined, floorRobot: id, lidarAllowed: actor.role === 'staff', lidar: actor.role === 'staff' ? diagnostics : undefined,
+        (order.ros?.requestedCollection ? 'collected' : 'undelivered') : undefined, floorRobot: id, lidarAllowed: actor.role !== 'guest', lidar: actor.role !== 'guest' ? diagnostics : undefined,
       corridorWait: !!missionPose && diagnostics?.behavior === 'Waiting for the corridor to clear', actor: actor.id, role, link, destination, standalone: standalone ? (standalone.docked ? 'docked' : 'running') : undefined,
       canCollect: actor.role === 'guest' || (actor.role === 'worker' && order?.claimedBy === actor.workerId),
       canLoad: (!hotel || actor.role === 'worker') && !order?.fulfillmentIssue, order: order ? { id: order.id, room: order.room, items: displayOrderItems(order),

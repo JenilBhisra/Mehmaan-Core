@@ -49,5 +49,21 @@
   color:#302d24;
   overflow:auto;
 }
-.liveFrame:fullscreen .stage { flex:1 1 0; min-height:120px; height:auto; }
+.liveFrame:fullscreen .visuals { flex:1 1 0; min-height:120px; }
+.liveFrame:fullscreen .stage { height:100%; min-height:0; }
 .liveFrame:fullscreen .ticket { flex:none; max-height:50dvh; overflow:auto; }
+
+.visuals { display:grid; grid-template-columns:minmax(0,1fr); }
+.visuals:has(.lidarPanel) { grid-template-columns:minmax(0,1fr) auto; gap:8px; }
+.lidarPanel {
+  align-self:stretch; width:clamp(156px,20vw,232px); box-sizing:border-box;
+  display:flex; flex-direction:column; justify-content:center; gap:8px;
+  padding:12px; border-radius:12px; background:#102624; color:#fff4da;
+}
+.lidarPanel svg { max-height:28vh; min-height:0; }
+@media(max-width:700px), (max-height:480px) {
+  .visuals:has(.lidarPanel) { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; }
+  .lidarPanel { width:auto; display:grid; grid-template-columns:minmax(75px,24%) 1fr; align-items:center; gap:2px 12px; padding:8px 12px; }
+  .lidarPanel svg { grid-row:1 / 3; grid-column:1; height:76px; }
+  .lidarPanel strong,.lidarPanel small { grid-column:2; }
+}

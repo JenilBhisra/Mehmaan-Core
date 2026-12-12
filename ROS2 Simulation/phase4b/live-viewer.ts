@@ -3,12 +3,14 @@ import type { CameraMode, Role, Snapshot } from '../phase3/types';
 import { floorView, hasDeliveryRoute, type RobotId } from './routes';
 
 export function createViewer(host: HTMLElement, role: Role) {
-  const scene = mountHotel(host);
+  const scene = mountHotel(host, undefined, true);
   let robot: RobotId = 'robot_1';
   scene.select(floorView[robot]);
   const home = role === 'staff' ? 'overview' : 'door';
   let mode: CameraMode = home, destination: string | undefined;
   let sequence: number | undefined;
+  let lastArrival = 0;
+  let mission: string | null | undefined;
   let expiry: ReturnType<typeof setTimeout> | undefined;
   function cameraMode(next: CameraMode) {
     mode = next;
@@ -41,13 +43,19 @@ export function createViewer(host: HTMLElement, role: Role) {
     const sample = data.robot;
     if (!sample || data.link !== 'ready' || sample.ageMs >= 3500) { hide(); return; }
     expiry = setTimeout(hide, 3500 - sample.ageMs);
-    if (sequence === sample.sequence) return;
-    const reacquired = sequence === undefined;
+    if (sequence === sample.sequence && mission === data.order?.mission) return;
+    const now = performance.now();
+    const reacquired = sequence === undefined || sample.sequence < sequence || data.order?.mission !== mission;
+    const elapsed = now - lastArrival;
+    const holding = data.corridorWait || data.lidar?.behavior === 'Scan stale · stopped';
+    const duration = reacquired || elapsed > 750 || holding ? 0 : Math.min(elapsed, 400);
+    mission = data.order?.mission;
+    lastArrival = now;
     sequence = sample.sequence;
     const station=data.fleet?.find(row=>row.id===nextRobot);
     scene.showSample({...sample,stage:station?.active?.stage ?? (data.standalone==='docked'?'docked':data.order?.stage),
       destination:data.standalone==='docked'?undefined:data.destination,battery:station?.battery,
-      encounter:Boolean(data.corridorWait || data.lidar?.behavior==='Slowing near an obstacle')});
+      encounter:Boolean(data.corridorWait || data.lidar?.behavior==='Slowing near an obstacle')}, duration);
     if (reacquired && (mode === 'follow' || mode === 'onboard')) cameraMode(mode);
     const canvas = host.querySelector('canvas');
     if (canvas) canvas.dataset.sequence = String(sequence);
