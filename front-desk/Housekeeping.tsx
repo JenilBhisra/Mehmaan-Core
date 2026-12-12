@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { RoomCommand } from '../lib/hotel/lifecycle';
 import { useStore } from '../lib/store';
+import { Icon } from '../app/landing/Icon';
 
 export default function Housekeeping() {
   const { roomOperations, actor, request } = useStore();
@@ -18,10 +19,13 @@ export default function Housekeeping() {
     setBusy(false);
   }
   return <section className="ops-panel stay-panel" aria-label="Housekeeping queue">
-    <h2>Housekeeping</h2>
+    <h2>{actor.role === 'staff' && <Icon name="housekeeping" />}Housekeeping</h2>
     {issue && <p role="alert">{issue}</p>}
     {pending.length ? <ul>{pending.map(task => <li key={task.id} className="stay-actions">
-      <span>Room {task.room} · {task.status === 'cleaned' ? 'Ready for inspection' : task.status}</span>
+      {actor.role === 'staff' ? <span>Room {task.room} <span data-task-status={task.status}>
+        {task.status === 'cleaned' && <Icon name="check" />}
+        {{ pending: 'Pending', claimed: 'In progress', cleaned: 'Ready for inspection', ready: 'Ready' }[task.status]}
+      </span></span> : <span>Room {task.room} · {task.status === 'cleaned' ? 'Ready for inspection' : task.status}</span>}
       {actor.role === 'worker' && task.status === 'pending' && <button type="button" className="btn btn-secondary" disabled={busy}
         onClick={() => void update({ op: 'claim-cleaning', id: task.id })}>Claim cleaning</button>}
       {actor.role === 'worker' && task.status === 'claimed' && task.worker === actor.workerId && <button type="button" className="btn btn-secondary" disabled={busy}

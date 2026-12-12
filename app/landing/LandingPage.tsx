@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { Icon, type IconName } from './Icon';
-import { BrandMark, DeliverIllustration, OrchestrateIllustration, UnderstandIllustration } from './Illustrations';
+import { DeliverIllustration, OrchestrateIllustration, UnderstandIllustration } from './Illustrations';
 import LegacyGuestInvite from './LegacyGuestInvite';
 import SectionNavigation from './SectionNavigation';
+import { HomeBrand, VoiceArtwork } from './SharedVisuals';
 import styles from './landing.module.css';
 
 const ecosystem: { name: string; icon: IconName }[] = [
@@ -38,16 +39,10 @@ const statistics = [
   { value: '360°', label: 'Connected guest-to-service workflow' },
 ];
 
-const waveform = [
-  10, 19, 15, 25, 45, 28, 46, 55, 39, 21, 29, 36, 56, 25, 16, 33, 47, 63, 38, 19,
-  21, 35, 27, 20, 42, 55, 38, 31, 48, 26, 16, 24, 41, 59, 40, 27, 18, 28, 43, 30,
-  25, 39, 58, 32, 48, 67, 51, 34, 23, 28, 18, 9,
-];
-
 function LandingNavbar() {
   return <header className={styles.header}>
     <nav className={styles.navbar} aria-label="Main navigation">
-      <Link href="/" className={styles.brand}><BrandMark />Mehmaan</Link>
+      <HomeBrand />
       <div className={styles.navItems}>
         <SectionNavigation />
         <div className={styles.navActions}>
@@ -77,13 +72,7 @@ function HeroSection() {
         <VoiceLink />
       </div>
     </div>
-    <div className={styles.heroVisual}>
-      <svg className={styles.waveform} viewBox="0 0 416 76" aria-hidden="true">
-        {waveform.map((height, index) => <line key={index} x1={4 + index * 8} x2={4 + index * 8}
-          y1={(76 - height) / 2} y2={(76 + height) / 2} />)}
-      </svg>
-      <VoiceLink inArtwork />
-    </div>
+    <VoiceArtwork><VoiceLink inArtwork /></VoiceArtwork>
   </section>;
 }
 

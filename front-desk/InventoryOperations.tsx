@@ -12,6 +12,9 @@ import {
 import { useStore } from '../lib/store';
 import type { InventoryCommand } from '../lib/voice/inventory-command';
 import { FolioDialog, orderRef, timestamp } from './RoomBilling';
+import { Icon } from '../app/landing/Icon';
+import theme from '../app/landing/landing.module.css';
+import styles from './stock.module.css';
 
 const now = () => new Date().toISOString();
 const levels = ['All items', 'Low stock', 'Sold out', 'Paused', 'Archived'] as const;
@@ -28,10 +31,7 @@ const qty = (quantity: number, unit: string) => `${quantity} ${quantity === 1 ? 
 function Availability({ item }: { item: InventoryItem }) {
   const status = item.availability === 'archived' ? 'Archived' : item.availability === 'paused' ? 'Paused' :
     sold(item) ? 'Sold out' : low(item) ? 'Low stock' : 'Available';
-  const tone = status === 'Available' ? 'paid' : status === 'Sold out' || status === 'Low stock' ? 'choice' : 'void';
-  return <span className={`folio-status folio-status-${tone}`}>
-    <span aria-hidden="true">{status === 'Available' ? '✓' : tone === 'choice' ? '!' : '‖'}</span>{status}
-  </span>;
+  return <span className={styles.status} data-status={status}>{status}</span>;
 }
 
 function ItemForm({ item, onSaved }: { item?: InventoryItem; onSaved: (id: string) => void }) {
@@ -87,13 +87,14 @@ function ItemForm({ item, onSaved }: { item?: InventoryItem; onSaved: (id: strin
 
 function MovementPreview({ item, movement, price }: { item: InventoryItem; movement?: Movement; price?: number }) {
   const after = adjustedQuantity(item.quantity, movement);
-  return <div className="inventory-preview">
-    {movement && <p>
-      {movement.kind === 'correct' ? `${item.quantity} recorded → ${qty(after, item.unit)} counted` :
-        `${item.quantity} on hand ${movement.kind === 'receive' ? '+' : '−'} ${movement.quantity} ${movement.kind === 'receive' ? 'received' : 'wasted'} = ${qty(after, item.unit)}`}
-    </p>}
-    {price !== undefined && <p>Selling price {formatINR(item.pricePaise)} → {formatINR(price)}</p>}
-  </div>;
+  return <dl className={styles.movementPreview}>
+    {movement && <>
+      <div><dt>Current stock</dt><dd>{qty(item.quantity, item.unit)}</dd></div>
+      <div><dt>{labels[movement.kind]}</dt><dd>{movement.kind === 'correct' ? '' : movement.kind === 'receive' ? '+' : '−'}{qty(movement.quantity, item.unit)}</dd></div>
+      <div><dt>Resulting stock</dt><dd>{qty(after, item.unit)}</dd></div>
+    </>}
+    {price !== undefined && <div><dt>Selling price</dt><dd>{formatINR(item.pricePaise)} → {formatINR(price)}</dd></div>}
+  </dl>;
 }
 
 function MovementForm({ item, initial, onSaved }: { item: InventoryItem; initial: Movement['kind']; onSaved: () => void }) {
@@ -150,7 +151,7 @@ function ItemDrawer({ item, receiving, onClose }: { item: InventoryItem; receivi
     }
   }
   return <div className="folio-flow">
-    <header><h2>{item.englishName}</h2><p>{item.category} · {item.unit} · {item.pricePending ? 'Price not set' : formatINR(item.pricePaise)}</p></header>
+    <header className={styles.dialogHeader}><h2>{item.englishName}</h2><p>{item.category} · {item.unit} · {item.pricePending ? 'Price not set' : formatINR(item.pricePaise)}</p></header>
     <div className="inventory-drawer-summary">
       <strong key={item.quantity} className="inventory-number">{qty(item.quantity, item.unit)} on hand</strong><Availability item={item} />
     </div>
@@ -218,7 +219,7 @@ function CreateVoicePreview({ item, transcript, onClose, onSaved }: {
   const { dispatch } = useStore();
   const [error, setError] = useState('');
   const id = useRef('');
-  return <FolioDialog label="Create item preview" closeLabel="Cancel preview" onClose={onClose} ignoreRepeatedClicks>
+  return <FolioDialog className={`${theme.theme} ${styles.dialog}`} label="Create item preview" closeLabel="Cancel preview" onClose={onClose} ignoreRepeatedClicks>
     <form className="folio-flow" onSubmit={async (event) => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
@@ -235,7 +236,7 @@ function CreateVoicePreview({ item, transcript, onClose, onSaved }: {
         onClose();
       } else setError('This name already exists or the item could not be saved. Review the details.');
     }}>
-      <h2>Create item</h2>
+      <header className={styles.dialogHeader}><h2>Create item</h2></header>
       <Transcript text={transcript} />
       <label className="field">Item name<input className="input" name="name" defaultValue={item.name} required maxLength={80} /></label>
       <div className="inventory-fields">
@@ -269,9 +270,9 @@ function ChangeVoicePreview({ command, transcript, onClose, onSaved }: {
     (!price.trim() || pricePaise !== undefined) && Boolean(movement || pricePaise !== undefined) &&
     (!movement || movement.kind === 'receive' || Boolean(reason.trim()));
   const [error, setError] = useState('');
-  return <FolioDialog label="Inventory voice preview" closeLabel="Cancel preview" onClose={onClose} ignoreRepeatedClicks>
+  return <FolioDialog className={`${theme.theme} ${styles.dialog}`} label="Inventory voice preview" closeLabel="Cancel preview" onClose={onClose} ignoreRepeatedClicks>
     <div className="folio-flow">
-      <h2>{target ? 'Review inventory change' : 'Which item did you mean?'}</h2>
+      <header className={styles.dialogHeader}><h2>{target ? 'Review inventory change' : 'Which item did you mean?'}</h2></header>
       <Transcript text={transcript} />
       {!target && <div className="folio-choices">{command.ids.map((id) => items[id] && <button type="button" className="btn folio-secondary"
         key={id} onClick={() => setTarget(items[id])}>{items[id].englishName} · {items[id].category}</button>)}</div>}
@@ -339,44 +340,57 @@ export default function InventoryOperations({ voice, openItem }: { voice: ReactN
   const item = drawer?.id ? items.find(({ id }) => id === drawer.id) : undefined;
   const visible = items.filter((item) => matches[filter](item) &&
     [item.englishName, item.category, ...item.aliases].some((label) => label.toLowerCase().includes(query.trim().toLowerCase())));
-  return <div className="folio inventory">
-    <section className="folio-card inventory-toolbar" aria-label="Inventory actions">
-      <div><h2>Inventory and pricing</h2><p>Manage the items guests can order.</p></div>
-      <div className="folio-choices">
-        <button type="button" className="btn folio-primary" onClick={() => setDrawer({ kind: 'add' })}>Add item</button>
-        <button type="button" className="btn folio-secondary" onClick={() => setDrawer({ kind: 'receive' })}>Receive stock</button>
+  return <div className={`${theme.theme} ${styles.page}`}>
+    <header className={styles.overview}>
+      <div><h1>Stock</h1><p>Manage inventory, pricing and item availability.</p></div>
+      <div className={styles.actions}>
+        <button type="button" className={styles.primary} onClick={() => setDrawer({ kind: 'add' })}>Add item</button>
+        <button type="button" className={styles.secondary} onClick={() => setDrawer({ kind: 'receive' })}>Receive stock</button>
       </div>
-    </section>
-    <section className="folio-card folio-flow" aria-label="Inventory voice actions">
-      <h2>Voice stock actions</h2><p>Try “Add 20 cups of chai”. Review the change before confirming.</p>{voice}
-    </section>
-    <section className="folio-card folio-flow" aria-label="Inventory list">
-      <div className="inventory-filters">{levels.map((level) => <button type="button" className="btn folio-secondary"
+    </header>
+    <section aria-label="Inventory voice actions">{voice}</section>
+    <section className={styles.directory} aria-labelledby="stock-directory">
+      <div className={styles.filters} role="group" aria-label="Inventory filters">{levels.map((level) => <button type="button"
         key={level} aria-pressed={filter === level} onClick={() => setFilter(level)}>
-        {level} <strong>{items.filter(matches[level]).length}</strong>
+        <strong>{items.filter(matches[level]).length}</strong><span>{level}</span>
       </button>)}</div>
-      <label className="field">Search inventory<input className="input" type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-      {notice && <p role="status">{notice}</p>}
-      {visible.length ? <ul className="folio-ledger inventory-list">{visible.map((entry) => <li key={entry.id}>
-        <div className="inventory-name"><strong>{entry.englishName}</strong><small>{entry.category}</small></div>
-        <span className="inventory-price">{entry.pricePending ? 'Price not set' : formatINR(entry.pricePaise)}</span>
-        <span className="inventory-number">{qty(entry.quantity, entry.unit)}</span>
-        <Availability item={entry} />
-        <button type="button" className="btn folio-secondary" aria-label={`Manage ${entry.englishName}`}
-          onClick={() => setDrawer({ kind: 'item', id: entry.id })}>Manage</button>
-      </li>)}</ul> : <p>No items match this view.</p>}
+      <header className={styles.directoryHeader}>
+        <h2 id="stock-directory">Inventory directory</h2>
+        <label className={styles.search}><Icon name="search" /><input aria-label="Search inventory" placeholder="Search inventory"
+          type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+      </header>
+      {notice && <p role="status" className={styles.notice}>{notice}</p>}
+      {visible.length ? <table role="table" className={styles.table} aria-labelledby="stock-directory">
+        <thead role="rowgroup"><tr role="row">
+          <th scope="col">Item</th><th scope="col">Category</th><th scope="col">Unit price</th>
+          <th scope="col">Available stock</th><th scope="col">Status</th><th scope="col">Actions</th>
+        </tr></thead>
+        <tbody role="rowgroup">{visible.map((entry) => <tr role="row" key={entry.id}>
+          <th scope="row" role="rowheader">{entry.englishName}</th>
+          <td role="cell">{entry.category}</td>
+          <td role="cell"><span className={styles.mobileLabel} aria-hidden="true">Unit price</span>
+            {entry.pricePending ? 'Price not set' : formatINR(entry.pricePaise)}</td>
+          <td role="cell"><span className={styles.mobileLabel} aria-hidden="true">Available stock</span>{qty(entry.quantity, entry.unit)}</td>
+          <td role="cell"><Availability item={entry} /></td>
+          <td role="cell"><button type="button" className={styles.secondary} aria-label={`Manage ${entry.englishName}`}
+            onClick={() => setDrawer({ kind: 'item', id: entry.id })}>Manage</button></td>
+        </tr>)}</tbody>
+      </table> : <p className={styles.notice} role="status">No items match this view.</p>}
     </section>
-    {drawer && <FolioDialog className="inventory-drawer" label={drawer.kind === 'add' ? 'Add item' : item ? `Manage ${item.englishName}` : 'Receive stock'}
+    {drawer && <FolioDialog className={`${styles.dialog} ${styles.drawer}`} label={drawer.kind === 'add' ? 'Add item' : item ? `Manage ${item.englishName}` : 'Receive stock'}
       onClose={() => setDrawer(undefined)} closeLabel="Close inventory drawer">
       {drawer.kind === 'add' ? <div className="folio-flow">
-        <h2>Add item</h2><ItemForm onSaved={(id) => { setDrawer({ kind: 'item', id }); setNotice('New item added.'); }} />
+        <header className={styles.dialogHeader}><h2>Add item</h2></header>
+        <ItemForm onSaved={(id) => { setDrawer({ kind: 'item', id }); setNotice('New item added.'); }} />
+        <button className={styles.secondary} type="button" onClick={() => setDrawer(undefined)}>Cancel</button>
       </div> : item ? <ItemDrawer key={item.id} item={item} receiving={drawer.kind === 'receive'} onClose={() => setDrawer(undefined)} /> :
-        <div className="folio-flow"><h2>Receive stock</h2>
+        <div className="folio-flow"><header className={styles.dialogHeader}><h2>Receive stock</h2></header>
           <label className="field">Item to receive<select className="input" defaultValue="" onChange={(event) =>
             setDrawer({ kind: 'receive', id: event.target.value })}>
             <option value="">Choose an item</option>
             {items.filter(({ availability }) => availability !== 'archived').map(({ id, englishName }) => <option key={id} value={id}>{englishName}</option>)}
           </select></label>
+          <button className={styles.secondary} type="button" onClick={() => setDrawer(undefined)}>Cancel</button>
         </div>}
     </FolioDialog>}
   </div>;

@@ -3,7 +3,7 @@
 import GuestMemory from './intelligence/memory/GuestMemory';
 
 import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { assistantName, liveDiagnosticText, type LiveDiagnostic, type LiveRoom, type Turn, type TurnResult } from '../lib/pal/contracts';
+import { assistantName, liveDiagnosticText, type ActionSummary, type LiveDiagnostic, type LiveRoom, type Turn, type TurnResult } from '../lib/pal/contracts';
 import { useStore } from '../lib/store';
 import { ManualBrowserInput } from './GuestVoiceInput';
 import ManualSarvamInput from './ManualSarvamInput';
@@ -15,6 +15,22 @@ import LiveCall from './LiveCall';
 import { isVoiceLocale, languageNames, speechVoice, tavusLanguage, voiceLocales } from '../lib/voice/languages';
 import { isPlaybackEcho, type VoiceEvidence } from './turn-end';
 import { emergencyGuidance, guestEmergency } from '../lib/pal/guest-emergency';
+import { Icon } from '../app/landing/Icon';
+import theme from '../app/landing/landing.module.css';
+import styles from './reception.module.css';
+import type { CapturePhase } from './TalkMic';
+
+function stockPreviewFields(summary: ActionSummary, description: string) {
+  const available = summary.fields.find(({ label }) => label === 'Available stock');
+  const counts = available?.value.match(/^(\d+) → (\d+)$/u) ??
+    (summary.fields.some(({ label }) => label === 'Quantity') ? description.match(/\b(\d+) → (\d+) units\b/u) : undefined);
+  if (!counts) return summary.fields;
+  return [
+    ...summary.fields.filter(field => field !== available),
+    { label: 'Current stock', value: counts[1] },
+    { label: 'Resulting stock', value: counts[2] },
+  ];
+}
 
 export default function Pal({ onNavigate, onPayment, onLiveChange, onAssistantAudio, paymentCard, stock = false }: {
   stock?: boolean;
@@ -57,6 +73,7 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, onAssistantAu
   const [speechReady, setSpeechReady] = useState<boolean>();
   const [browserMic, setBrowserMic] = useState(false);
   const [listening, setListening] = useState(false);
+  const [capturePhase, setCapturePhase] = useState<CapturePhase>('idle');
   const [audioIssue, setAudioIssue] = useState('');
   const [voiceFallback, setVoiceFallback] = useState(false);
   const { play, stop, playing, preparing } = useSarvamPlayback();
@@ -343,10 +360,25 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, onAssistantAu
   const title = worker ? assistant : reception ? `${assistant} · Reception` : isStaff ? `${assistant} · Staff Operations` : `${assistant} · Guest Front Desk`;
   const payment = actor?.role === 'guest' && answer?.paymentChoice &&
     chargeForOrder(state.billing, answer.paymentChoice.orderId)?.status === 'choice' ? answer.paymentChoice : undefined;
-  const greeting = locale === 'gu-IN' ? (isStaff ? 'નમસ્તે, સ્ટાફ' : 'નમસ્તે!') :
-    locale.startsWith('hi-IN') ? (isStaff ? 'नमस्ते, स्टाफ' : 'नमस्ते!') : (isStaff ? 'Hello, team.' : 'Welcome.');
+  const gujarati = locale === 'gu-IN';
+  const hindi = locale.startsWith('hi-IN');
+  const greeting = stock
+    ? gujarati ? 'તમારા સ્ટોકનું સંચાલન કરો.' : hindi ? 'अपना स्टॉक प्रबंधित करें।' : 'Manage your inventory.'
+    : gujarati ? (isStaff ? 'નમસ્તે, સ્ટાફ' : 'નમસ્તે!') :
+      hindi ? (isStaff ? 'नमस्ते, स्टाफ' : 'नमस्ते!') : (isStaff ? 'Hello, team.' : 'Welcome.');
+  const greetingPrompt = stock
+    ? gujarati ? 'તમે શું બદલવા માંગો છો?' : hindi ? 'आप क्या बदलना चाहते हैं?' : 'What would you like to update?'
+    : gujarati ? 'હું તમને કેવી રીતે મદદ કરી શકું?' :
+      hindi ? 'मैं आपकी कैसे मदद कर सकती हूँ?' : isStaff ? 'What needs your attention?' : 'How can I help you?';
+  const waveform = reception && !video
+    ? { greeting, description: greetingPrompt, language: replyLocales[replyLanguage] }
+    : undefined;
+  const liveCaptions = reception ? capturePhase === 'listening' : listening;
+  const idle = reception && speechReady !== undefined && capturePhase === 'idle' && !listening && !busy &&
+    !playing && !preparing && !draftMode && !voiceActive && !liveNotice && !cleanup && !cleanupNotice && !audioIssue;
   const inputLocale = speechVoice(locale)?.locale ?? locale;
   const micProps = {
+    waveform, onCapturePhase: reception ? setCapturePhase : undefined,
     locale: inputLocale, assistant, centerpiece: true, disabled: busy || speechReady === undefined || (Boolean(video) && (!connected || remoteSpeaking)),
     handsFree, autoStart: voiceActive ? autoStart : undefined, awaitingConfirmation: Boolean(answer?.pending),
     speaking: playing || remoteSpeaking, onListening: captureChanged, onCaption: captionChanged, onBeforeStart: (automatic?: boolean) => {
@@ -458,10 +490,19 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, onAssistantAu
         }}
         onDisconnect={(failure) => void endVideo(failure)} />} />;
   }
-  return <div className={`talk-shell${stock ? ' pal-in-stock' : ''}`}>
-    <section className="talk-stage" aria-label={title} ref={microphone}>
+  const videoButton = !cleanup &&
+    <button className={reception ? 'talk-quiet' : 'btn folio-secondary'} disabled={busy || listening || !tavusLanguage(locale)}
+      type="button" onClick={() => void startVideo()}>Start video call</button>;
+  const videoStatus = <>
+    {!tavusLanguage(locale) && <p role="status">Use audio for this language or select a language supported by video.</p>}
+    {cleanup === 'ending' && <p role="status">Closing the previous room…</p>}
+    {cleanup === 'retry' && <button className="talk-quiet" type="button" onClick={() => void endVideo()}>Retry room cleanup</button>}
+  </>;
+
+  return <div className={`talk-shell${reception ? ' ' + styles.workspace : ''}${stock && reception ? ' ' + styles.compactWorkspace : ''}`}>
+    <section className={`talk-stage${reception ? ' ' + theme.heroGradient : ''}`} aria-label={title} ref={microphone}>
       <div className="talk-top">
-        <div><strong className="talk-wordmark">{assistant}</strong>{!worker && <div>{reception ? 'Reception' : isStaff ? 'Staff operations' :
+        <div><strong className="talk-wordmark">{assistant}</strong>{!worker && <div>{reception ? 'Reception assistant' : isStaff ? 'Staff operations' :
           `Room ${actor?.role === 'guest' ? actor.room ?? '' : ''}`}</div>}</div>
         <label className="talk-language">Language<select aria-label="Language" value={autoDetect ? 'auto' : locale} disabled={listening || busy || Boolean(video)} onChange={(event) => {
           endConversation();
@@ -475,20 +516,13 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, onAssistantAu
           <option value="hi-IN-x-hinglish">Hinglish</option>
         </select></label>
       </div>
-      <div className="talk-greeting">
-        <h2 className="talk-sr">{title}</h2>
+      <h2 className="talk-sr">{title}</h2>
+      {!reception && <div className="talk-greeting">
         <p className="talk-welcome" lang={replyLocales[replyLanguage]}>{greeting}</p>
-        <p lang={replyLocales[replyLanguage]}>{locale === 'gu-IN' ? 'હું તમને કેવી રીતે મદદ કરી શકું?' :
-          locale.startsWith('hi-IN') ? 'मैं आपकी कैसे मदद कर सकती हूँ?' :
-            isStaff ? 'What needs your attention?' : 'How can I help you?'}</p>
-      </div>
-      {live && !stock && <section className="folio-flow pal-video-panel" aria-label={assistant + ' video panel'}>
-        {!cleanup &&
-          <button className="btn folio-secondary" disabled={busy || listening || !tavusLanguage(locale)} type="button"
-            onClick={() => void startVideo()}>Start video call</button>}
-        {!tavusLanguage(locale) && <p role="status">Use audio for this language or select a language supported by video.</p>}
-        {cleanup === 'ending' && <p role="status">Closing the previous room…</p>}
-        {cleanup === 'retry' && <button className="talk-quiet" type="button" onClick={() => void endVideo()}>Retry room cleanup</button>}
+        <p lang={replyLocales[replyLanguage]}>{greetingPrompt}</p>
+      </div>}
+      {live && !stock && !reception && <section className="folio-flow pal-video-panel" aria-label={assistant + ' video panel'}>
+        {videoButton}{videoStatus}
       </section>}
       {voiceInput}
       {preparing && <p className="talk-hint" role="status">Preparing audio…</p>}
@@ -496,7 +530,7 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, onAssistantAu
         if (closingVoice.current) finishFarewell();
         else { stop(); resumeListening(); }
       }}>Stop speaking</button>}
-      <div className="talk-alternatives">
+      <div className={reception ? `talk-alternatives ${styles.modeControls}` : 'talk-alternatives'}>
         <button type="button" onClick={() => { endConversation(); setHandsFree(!handsFree); }}>{handsFree ? 'Use manual mode' : 'Use hands-free mode'}</button>
         {voiceActive && <button type="button" onClick={() => {
           endConversation(); welcomeStarted.current = false; newConversation.current = true;
@@ -512,7 +546,10 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, onAssistantAu
           draftRef.current?.focus();
         }}>Edit request</button>}
         {!worker && !live && <button disabled type="button" title="Video calls are disabled in demo mode">Start video call</button>}
+        {reception && live && !stock && videoButton}
       </div>
+      {reception && live && !stock && videoStatus}
+      {idle && <p className={styles.ready}>Ready to assist</p>}
       {draftMode && <form className="talk-draft" onSubmit={(event) => {
         event.preventDefault();
         if (busy || listening || lock.current || !draft.trim()) return;
@@ -525,12 +562,15 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, onAssistantAu
     </section>
     <section className="talk-conversation" aria-label="PAL actions">
       <h2>{answer || transcript || listening ? 'Conversation' : 'How can we help?'}</h2>
+      {reception && !answer && !transcript && !listening && <p className={styles.conversationIntro}>
+        {stock ? 'Manage inventory through natural conversations.' : 'Manage your hotel through conversation.'}
+      </p>}
       {actor?.role === 'guest' && guestMemory && <GuestMemory key={actor.id} memory={answer?.memory} />}
-      {(listening || preview || transcript) && <div className="talk-transcript" aria-label="Your captions">
-        <small>{listening || preview ? 'You · live preview' : 'You said'}</small>
+      {(liveCaptions || preview || transcript) && <div className="talk-transcript" aria-label="Your captions">
+        <small>{liveCaptions || preview ? 'You · live preview' : 'You said'}</small>
         <p lang={replyLocales[replyLanguage]} aria-live="polite" aria-atomic="true">
-          {preview || (listening ? (handsFree ? 'Listening… You can pause to think.' :
-            'Listening… The final transcript appears after Done speaking.') : transcript)}
+          {preview || (liveCaptions ? (handsFree ? 'Listening… You can pause to think.' :
+            `Listening… The final transcript appears after ${reception ? 'Stop listening' : 'Done speaking'}.`) : transcript)}
         </p>
         {!busy && !listening && !preview && transcript && <button className="talk-quiet" type="button" onClick={() => {
           endConversation();
@@ -552,15 +592,20 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, onAssistantAu
         <p className="talk-reply" aria-live="polite" lang={answer?.speechLocale?.split('-x-')[0]}>{busy ? 'Processing your request…' : answer?.spoken}</p>
       </div> :
         <div className="talk-shortcuts">
-          <button type="button" onClick={() => worker ? void send({ transcript: 'What requests are waiting?' }) :
+          <button type="button" className={reception ? theme.button : undefined} onClick={() => worker ? void send({ transcript: 'What requests are waiting?' }) :
             isStaff ? void send({ transcript: 'What is low in stock?' }) : onNavigate('menu')}>
             {worker ? 'What requests are waiting?' : isStaff ? 'Check low stock' : 'Order room service'}
           </button>
-          <button type="button" onClick={() => worker ? void send({ transcript: 'Which robots are available?' }) :
+          <button type="button" className={reception ? theme.button : undefined} onClick={() => worker ? void send({ transcript: 'Which robots are available?' }) :
             isStaff ? onNavigate(reception ? 'fleet' : 'queue') : void send({ transcript: 'Report a problem' })}>
             {worker ? 'Which robots are available?' : reception ? 'View fleet' : isStaff ? 'View order queue' : 'Report a problem'}
           </button>
         </div>}
+      {reception && !answer && !transcript && !preview && !listening && !busy && !liveNotice && <div className={styles.empty}>
+        <Icon name="conversation" />
+        <h3>Your conversation starts here.</h3>
+        <p>Speak to MAYA or select a quick action.</p>
+      </div>}
       {answer?.englishSpeech && answer.speechLocale && !speechVoice(answer.speechLocale) && <label>
         <input type="checkbox" checked={englishAudio} onChange={(event) => setEnglishAudio(event.target.checked)} /> Use English audio
       </label>}
@@ -579,9 +624,9 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, onAssistantAu
           <dl>{fields.map(({ label, value }, index) => <div key={label + index}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
           <small>Awaiting confirmation</small>
         </section>)}
-      {!busy && answer?.pending && !answer.actionPreviews?.length && answer.actionSummary && <section className="folio-receipt" aria-label={worker ? 'Task preview' : isStaff ? 'Action preview' : 'Order preview'}>
+      {!busy && answer?.pending && !answer.actionPreviews?.length && answer.actionSummary && <section className={`folio-receipt${stock ? ' ' + styles.stockPreview : ''}`} aria-label={worker ? 'Task preview' : isStaff ? 'Action preview' : 'Order preview'}>
         <h3>{answer.actionSummary.title}</h3>
-        <dl>{answer.actionSummary.fields.map(({ label, value }, index) => <div key={label + index}>
+        <dl>{(stock ? stockPreviewFields(answer.actionSummary, answer.pending.description) : answer.actionSummary.fields).map(({ label, value }, index) => <div key={label + index}>
           <dt>{label}</dt><dd>{value}</dd>
         </div>)}</dl>
       </section>}

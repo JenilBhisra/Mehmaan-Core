@@ -1,0 +1,142 @@
+.shell { display: flex; flex-direction: column; }
+
+.homeLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.homeLink svg { transform: rotate(180deg); }
+.homeLink:hover { text-decoration: underline; }
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 55.5fr) minmax(0, 44.5fr);
+  min-height: 74svh;
+}
+.panel {
+  align-self: center;
+  width: min(100%, calc(440px + 2 * var(--landing-gutter)));
+  margin-inline: auto;
+  padding: clamp(40px, 5vw, 72px) var(--landing-gutter);
+  display: grid;
+  gap: 24px;
+}
+.intro { display: grid; gap: 10px; }
+.layout .heading { font-size: clamp(48px, 4.3vw, 64px); }
+.intro p { font-size: 16px; }
+
+.roles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--landing-border);
+  border-radius: 6px;
+}
+.roles button {
+  position: relative;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: var(--landing-bg);
+  color: var(--landing-heading);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.roles button + button { border-left: 1px solid var(--landing-border); }
+.roles button:first-child { border-radius: 5px 0 0 5px; }
+.roles button:last-child { border-radius: 0 5px 5px 0; }
+.roles button:hover { background: var(--landing-surface); }
+.roles button[aria-pressed="true"] {
+  background: var(--landing-primary);
+  color: var(--landing-white);
+}
+.roles button:focus-visible { z-index: 1; }
+.roles button:disabled, .form button:disabled { cursor: wait; opacity: .77; }
+
+.form, .field { display: grid; }
+.form { gap: 16px; }
+.field { gap: 6px; min-width: 0; font-size: 13px; font-weight: 500; }
+.field input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 13px;
+  border: 1px solid var(--landing-border);
+  border-radius: 6px;
+  background: var(--landing-bg);
+  color: var(--landing-heading);
+  font-size: 16px;
+  font-weight: 400;
+}
+.field input::placeholder { color: #6e6b62; }
+.field input:focus { border-color: var(--landing-deep-blue); }
+.field input[aria-invalid="true"] { border-color: var(--auth-error); }
+.panel { --auth-error: #8b4035; }
+.layout .error { color: var(--auth-error); font-size: 13px; }
+.layout .notice { font-size: 13px; }
+.form .submit { min-height: 46px; font-size: 14px; cursor: pointer; }
+.panel .assistance { margin-top: -8px; font-size: 12px; }
+.spinner {
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
+.visualBrand {
+  grid-area: 1 / 1;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 43px;
+  padding: 7px 13px;
+  border: 1px solid var(--landing-border);
+  border-radius: 8px;
+  background: var(--landing-white);
+  color: var(--landing-heading);
+  font-weight: 600;
+  letter-spacing: -.03em;
+}
+.statement {
+  position: absolute;
+  inset: calc(50% + clamp(42px, 5vw, 72px)) 12% auto;
+  text-align: center;
+  color: var(--landing-white);
+  text-shadow: 0 1px 3px rgb(5 55 74 / 70%);
+}
+.layout .statement h2 { font-size: clamp(32px, 3.7vw, 54px); }
+.layout .statement p { margin-top: 7px; color: inherit; font-size: 14px; }
+
+.footer {
+  flex: 1;
+  display: flex;
+  border-top: 1px solid var(--landing-border);
+}
+.footerContent {
+  width: var(--landing-width);
+  min-height: 92px;
+  margin-inline: auto;
+  padding-block: 16px 48px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  justify-content: space-between;
+  gap: 4px 14px;
+  background: var(--landing-bottom-glow) center bottom / 100% 220px no-repeat;
+  color: var(--landing-text);
+  font-size: 12px;
+}
+
+@media (max-width: 700px) {
+  .layout { grid-template-columns: 1fr; min-height: 0; }
+  .panel { padding-block: 38px; gap: 20px; }
+  .layout .heading { font-size: clamp(43px, 9vw, 54px); }
+  .statement { inset-block-start: calc(50% + 38px); }
+}

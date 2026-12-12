@@ -1,6 +1,6 @@
 import type { SVGProps } from 'react';
 
-export type IconName = 'arrow' | 'mic' | 'check' | 'room' | 'layers' | 'headphones' | 'robot' | 'route' | 'menu';
+export type IconName = 'arrow' | 'mic' | 'check' | 'room' | 'layers' | 'headphones' | 'robot' | 'route' | 'menu' | 'conversation' | 'housekeeping' | 'search';
 
 const paths: Record<IconName, React.ReactNode> = {
   arrow: <><path d="M4 8h8m-3-3 3 3-3 3" /></>,
@@ -12,6 +12,9 @@ const paths: Record<IconName, React.ReactNode> = {
   robot: <><rect x="2.5" y="5" width="11" height="8" rx="2" /><path d="M8 5V2M6 9h.01M10 9h.01M1 8v2m14-2v2" /></>,
   route: <><circle cx="4" cy="4" r="1.5" /><circle cx="12" cy="12" r="1.5" /><path d="M4 5.5V8a4 4 0 0 0 4 4h2.5" /></>,
   menu: <path d="M3 5h10M3 8h10M3 11h10" />,
+  search: <><circle cx="7" cy="7" r="4" /><path d="m10 10 3 3" /></>,
+  conversation: <><path d="M14 9a2 2 0 0 1-2 2H8l-3 3v-3H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2Z" /><path d="M5 7h.01m3 0h.01m3 0h.01" strokeWidth="1.45" /></>,
+  housekeeping: <path d="M11.5 2 7.7 8m-1 .1 2.8 1.8L8.4 14H2l2.4-4.7a2 2 0 0 1 2.3-1.2ZM5.8 11l-1.5 3m5.6-3.3L3.8 9.6M13 6v4m-2-2h4" />,
 };
 
 export function Icon({ name, ...props }: SVGProps<SVGSVGElement> & { name: IconName }) {

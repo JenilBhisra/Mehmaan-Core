@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
-import TalkMic from './TalkMic';
+import TalkMic, { type CapturePhase, type WaveformGreeting } from './TalkMic';
 import { browserRecognition, manualRecognition } from './manual-recognition';
 import { endOfTurnDelay, type TurnCaptureOptions, type VoiceEvidence } from './turn-end';
 
@@ -12,12 +12,14 @@ type Capture = {
 };
 
 export default function ManualSarvamInput({ locale, recognitionLocale = locale, assistant = 'Mehmaan', disabled, onSubmit, onListening, centerpiece,
-  speaking, onBeforeStart, onFallback, onCaption, onTranscriptionFailure, onDeviceFailure, handsFree, autoStart, awaitingConfirmation }: {
+  speaking, onBeforeStart, onFallback, onCaption, onTranscriptionFailure, onDeviceFailure, handsFree, autoStart, awaitingConfirmation, waveform, onCapturePhase }: {
   locale: string; recognitionLocale?: string; disabled: boolean; onSubmit: (text: string, evidence?: VoiceEvidence) => void; onListening: (active: boolean) => void;
   assistant?: string; centerpiece?: boolean; speaking?: boolean; onBeforeStart?: (automatic?: boolean) => false | void; onFallback?: () => void;
   onCaption?: (text: string) => void;
   onTranscriptionFailure?: (diagnostic: string) => void;
   onDeviceFailure?: () => void;
+  waveform?: WaveformGreeting;
+  onCapturePhase?: (phase: CapturePhase) => void;
 } & TurnCaptureOptions) {
   const current = useRef<Capture | undefined>(undefined);
   const segments = useRef<Blob[]>([]);
@@ -33,6 +35,10 @@ export default function ManualSarvamInput({ locale, recognitionLocale = locale, 
   useEffect(() => { latest.current = onSubmit; }, [onSubmit]);
   useEffect(() => { onListening(phase === 'recording' || phase === 'starting' || phase === 'transcribing'); }, [phase, onListening]);
   useEffect(() => () => onListening(false), [onListening]);
+  useLayoutEffect(() => {
+    onCapturePhase?.(phase === 'starting' ? 'permission' : phase === 'recording' ? 'listening' :
+      phase === 'transcribing' ? 'processing' : phase === 'paused' ? 'paused' : 'idle');
+  }, [phase, onCapturePhase]);
   useLayoutEffect(() => () => {
     const capture = current.current;
     current.current = undefined;
@@ -221,11 +227,14 @@ export default function ManualSarvamInput({ locale, recognitionLocale = locale, 
 
   return <>
     {centerpiece ? <>
-      <TalkMic meter={meter} phase={phase === 'recording' ? 'recording' :
+      <TalkMic meter={meter} waveform={waveform} phase={phase === 'recording' ? 'recording' :
+        waveform && phase === 'starting' ? 'permission' :
         phase === 'transcribing' || phase === 'starting' || disabled ? 'processing' : speaking ? 'speaking' : 'ready'}
-        label={phase === 'recording' ? 'Done speaking' : phase === 'paused' ? 'Continue speaking' :
+        label={phase === 'recording' ? (waveform ? 'Stop listening' : 'Done speaking') : phase === 'paused' ? 'Continue speaking' :
+          waveform && phase === 'starting' ? 'Allow microphone access' :
           phase === 'transcribing' || disabled ? 'Processing…' : phase === 'starting' ? 'Connecting…' : 'Tap to speak'}
-        status={phase === 'recording' ? 'Listening · pause whenever you need to' : phase === 'transcribing' || disabled ? `${assistant} is processing` :
+        status={phase === 'recording' ? (waveform ? 'Listening to your request…' : 'Listening · pause whenever you need to') :
+          waveform && phase === 'starting' ? 'Waiting for microphone access' : phase === 'transcribing' || disabled ? `${assistant} is processing` :
           phase === 'starting' ? 'Waiting for microphone access' : speaking ? `${assistant} is speaking` : 'Speak in your own language'}
         disabled={phase === 'starting' || phase === 'transcribing' || disabled}
         onClick={() => phase === 'recording' ? done() : void start()} />
@@ -282,6 +291,7 @@ function release(capture: Capture, abort: boolean) {
 function micMeter(stream: MediaStream, button: HTMLButtonElement | null, sample: (volume: number, now: number) => void) {
   if (!window.AudioContext) return;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const meter = button?.closest<HTMLElement>('[data-waveform]') ?? button;
   const context = new AudioContext();
   const input = context.createMediaStreamSource(stream);
   const analyser = context.createAnalyser();
@@ -293,14 +303,14 @@ function micMeter(stream: MediaStream, button: HTMLButtonElement | null, sample:
     analyser.getFloatTimeDomainData(samples);
     const rms = Math.sqrt(samples.reduce((total, sample) => total + sample * sample, 0) / samples.length);
     frame = requestAnimationFrame(draw);
-    if (!reducedMotion) button?.style.setProperty('--mic-volume', String(Math.min(1, rms * 5)));
+    if (!reducedMotion) meter?.style.setProperty('--mic-volume', String(Math.min(1, rms * 5)));
     sample(rms, performance.now());
   }
   void context.resume().catch(() => undefined);
   frame = requestAnimationFrame(draw);
   return () => {
     cancelAnimationFrame(frame);
-    button?.style.removeProperty('--mic-volume');
+    meter?.style.removeProperty('--mic-volume');
     input.disconnect();
     void context.close().catch(() => undefined);
   };

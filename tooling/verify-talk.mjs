@@ -408,7 +408,9 @@ try {
   assert.equal(await page.evaluate(() => window.talkAudio.captures), captures);
   await button(page, 'View in Stock').click();
   await page.getByRole('button', { name: 'Manage Burger', exact: true }).waitFor();
-  await page.locator('.inventory-list li').filter({ hasText: 'Burger' }).getByText('50 pieces', { exact: true }).waitFor();
+  await page.getByRole('table', { name: 'Inventory directory' }).getByRole('row')
+    .filter({ has: page.getByRole('rowheader', { name: 'Burger', exact: true }) })
+    .getByRole('cell', { name: '50 pieces', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Close inventory drawer', exact: true }).click();
   await page.getByRole('link', { name: 'MAYA', exact: true }).click();
   await button(page, 'Use manual mode').click();
