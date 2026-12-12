@@ -1,5 +1,7 @@
 # Phase 0 verification · 6 December 2026
 
+For the current website demo, run `npm run verify:pal` from the repository root. For live Fleet telemetry and handoffs on all three floors, follow the [Phase 4C verification](VERIFICATION-PHASE4C.md). The results below describe the original Phase 0 checkout.
+
 ## Checkout inspection
 
 The checkout was on `main` at `c8c2d08`, tracking `origin/main`. No `AGENTS.md` was present in the checkout or its parent directories. The pre-existing untracked `3D-hotel-ref/` directory was present at the start.
@@ -9,7 +11,7 @@ The checkout was on `main` at `c8c2d08`, tracking `origin/main`. No `AGENTS.md` 
 | `app/api/pal/route.ts`, `lib/pal/local-fleet.ts`, `lib/pal/worker-fleet.ts` | PAL owns session authorization and stores delivery status. In local demo mode the cookie scopes the state, and switching roles within that session preserves the demo orders. |
 | `lib/operations.ts`, `workflows/robotics/delivery-controller.ts` | The reducer checks the order, robot and mission before assigning and applying load, progress and handoff. The browser simulation advances the mission and reports its state. |
 | `public/hotel-world/room-routes.json`, `lib/order-details.ts` | Room 1002 has a straight 1 m route. The four mapped rooms are 1002, 2013, 3014 and 3005. The roster defaults to Robot 1 and Robot 2. |
-| `front-desk/useFleet.ts`, `workflows/robotics/physics.worker.ts` | The browser fleet polls for missions, sends them to the MuJoCo worker, and sends position and status updates to PAL. |
+| Retired browser fleet | In Phase 0 the browser polled for missions and reported MuJoCo position and status updates to PAL. |
 
 ## Existing app
 
@@ -22,7 +24,7 @@ Node `v22.23.5` met the checkout’s Node.js 22.18+ requirement. npm was `10.9.9
 | `npm run lint` | Exit 0, including a rerun with the Phase 0 verifier present. |
 | `npm run typecheck` | Exit 0, including a rerun with the Phase 0 verifier present. |
 | `NEXT_TELEMETRY_DISABLED=1 npm run build` | Exit 0. The production build generated the home, guest and PAL routes. |
-| `node "ROS2 Simulation/verify-room-1002.mjs"` | Exit 0. Ordered two bottles of water for ₹40, charged the room bill, assigned Robot 1, confirmed the load, observed transit and arrival, confirmed collection, and checked the order’s persisted `collected` flag. |
+| Phase 0 Room 1002 browser check | Exit 0. Ordered two bottles of water for ₹40, charged the room bill, assigned Robot 1, confirmed the load, observed transit and arrival, confirmed collection, and checked the order’s persisted `collected` flag. |
 
 The browser used an isolated SQLite database and Chromium SwiftShader. That browser setting is separate from the Gazebo GUI renderer. Earlier verifier attempts raised `MODULE_NOT_FOUND` for the preload path and then timed out locating the order across two independent demo sessions. Correcting the verifier path and using one guest/staff session resolved both. The actual output is in [room-1002.log](verification/room-1002.log). App checks and build output are in [app-checks.log](verification/app-checks.log) and [app-build.log](verification/app-build.log).
 
@@ -82,6 +84,6 @@ All additions are inside `ROS2 Simulation`.
 - `README.md` and `VERIFICATION.md` document setup, commands, and observations.
 - `install-ubuntu-22.04.sh` and `check-environment.sh` install and inventory the host packages.
 - `verify-headless.sh`, `verify-motion.py`, and `verify-gui.sh` run and verify the Fortress smoke checks.
-- `verify-room-1002.mjs` exercises the existing app in an isolated browser demo.
+- `npm run verify:pal` exercises the current app in an isolated browser demo.
 - `ws/src/mehmaan_phase0/` contains the package manifest, CMake install rules, smoke world, and robot model.
 - `verification/` holds command output. The local `.gitignore` covers build output, downloaded browsers, and transient status files.

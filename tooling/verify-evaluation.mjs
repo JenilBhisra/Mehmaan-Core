@@ -7,7 +7,9 @@ import { chromium } from 'playwright-core';
 
 const target = process.argv[2];
 const base = target || 'http://127.0.0.1:3029';
-const env = { ...process.env, PAL_MODE: 'demo', PAL_DATABASE_URL: process.env.MEHMAAN_TEST_POSTGRES || '',
+const env = { ...process.env, PAL_MODE: 'demo', PAL_ACCESS_MODE: 'demo', PAL_DATABASE_URL: process.env.MEHMAAN_TEST_POSTGRES || '',
+  PAL_PREINITIALIZED: '0', PAL_GUEST_APP_URL: base, PAL_SERVICE_ORCHESTRATION: '0', MEHMAAN_CORE_ENABLED: 'false',
+  PAL_DATABASE_DIRECT_URL: '', MEHMAAN_CORE_DATABASE_URL: '', RESEND_API_KEY: '',
   VERCEL: process.env.MEHMAAN_TEST_POSTGRES ? '1' : '',
   PAL_DB_PATH: join(mkdtempSync(join(tmpdir(), 'mehmaan-evaluation-')), 'hotel.sqlite'),
   GROQ_API_KEY: '', SARVAM_API_KEY: '', TAVUS_GUEST_API_KEY: '', TAVUS_STAFF_API_KEY: '',
@@ -57,9 +59,9 @@ try {
       Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => [], cancel() {} } });
     });
     const page = await ctx.newPage();
-    assert.equal((await page.goto(base)).status(), 200);
+    assert.equal((await page.goto(base + '/login')).status(), 200);
     await page.getByRole('link', { name: 'VAANI', exact: true }).waitFor();
-    assert.equal((await state(ctx)).actor.room, '1002');
+    assert.equal((await state(ctx)).actor.room, '102');
     return { ctx, page };
   }
   const { ctx, page } = await visitor();
@@ -101,7 +103,7 @@ try {
   await page.getByRole('link', { name: 'MAYA', exact: true }).waitFor();
   await checkTheme();
   await page.getByRole('link', { name: /^Order Queue/ }).click();
-  const queueRow = page.getByRole('region', { name: 'Waiting orders' }).getByRole('row').filter({ hasText: order.id });
+  const queueRow = page.getByRole('region', { name: 'Orders', exact: true }).getByRole('row').filter({ hasText: order.id });
   await page.getByText(/2 × Water bottle/).first().waitFor();
   const verifyStaff = async () => {
     const staff = await state(ctx);
@@ -110,6 +112,7 @@ try {
     assert.equal(staff.state.orders.find(({ id }) => id === order.id).total, 40);
     assert.equal(staff.state.billing.charges['charge-' + order.id].status, 'room');
     assert.equal(staff.state.billing.charges['charge-' + order.id].amountPaise, 4000);
+    await queueRow.waitFor();
     assert.equal(await queueRow.count(), 1);
   };
   await verifyStaff();
@@ -122,21 +125,21 @@ try {
   assert.notEqual((await state(other.ctx)).actor.id, initial.actor.id);
   await other.ctx.close();
   if (!target) {
-    await queueRow.getByRole('button', { name: 'Select order' }).click();
-    await page.getByLabel('Available robots').selectOption('robot_1');
-    await button(page, 'Confirm assignment').click();
-    await page.getByText(/Room 1002 assigned to Robot 1/).waitFor();
-    assert.equal((await state(ctx)).state.orders.find(({ id }) => id === order.id).assignment.robotId, 'robot_1');
     await page.getByRole('link', { name: 'MAYA', exact: true }).click();
+    await say('Assign order ref ' + order.id.slice(0, 8) + ' to robot 1', /Assign this order for room 102 to Robot 1/);
+    await button(page, 'Confirm').click();
+    await page.locator('.talk-reply').getByText(/Assigned to Robot 1/).waitFor();
+    assert.equal((await state(ctx)).state.orders.find(({ id }) => id === order.id).assignment.robotId, 'robot_1');
     await say('Create burger price 50 quantity 25', /Create Burger/);
     await button(page, 'Confirm').click();
     await page.locator('.talk-reply').getByText(/Burger added/).waitFor();
     assert.equal(Object.values((await state(ctx)).state.inventory.items).find(({ englishName }) => englishName === 'Burger').quantity, 25);
     await button(page, 'Guest').click();
     await page.getByRole('link', { name: 'VAANI', exact: true }).waitFor();
-    await say('The AC is leaking', /service request/);
+    await say('The AC is leaking', /raise a maintenance request/);
     await button(page, 'Confirm').click();
-    await page.locator('.talk-reply').getByText(/Service request filed/).waitFor();
+    await page.locator('.talk-reply').getByText(/submitted the maintenance request/).waitFor();
+    assert.equal((await state(ctx)).state.escalations.filter(ticket => ticket.issue?.key === 'air-conditioning').length, 1);
     await say('Pay cash at reception', /Request ₹40 cash/);
     await button(page, 'Confirm').click();
     await page.locator('.talk-reply').getByText(/Cash requested/).waitFor();

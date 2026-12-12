@@ -4,11 +4,19 @@ import type { Phase } from '../workflows/robotics/delivery-controller';
 import type { SimulatorPose } from '../workflows/robotics/simulation-protocol';
 import {
   addOrderCharge, applyBilling, chargeForOrder, currentStay, voidUnpaidCharge,
-  type BillLine, type Billing, type BillingAction,
+  type BillLine, type Billing, type BillingAction, type Stay,
 } from './billing';
 import { amendOrderStock, inventoryFor, isWhole, lineTotal, moveOrderStock, orderLines, sameLines, updateInventory, type Inventory, type InventoryAction } from './inventory';
 
-import { type Delivery, type Connection } from '../ROS2 Simulation/phase2/profile';
+import { room as deliveryRoom, type Delivery, type Connection } from '../ROS2 Simulation/phase2/profile';
+import { serviceCategory, type Department } from './service-departments';
+
+export type WorkerAvailability = 'AVAILABLE' | 'BUSY' | 'OFFLINE';
+export type ServiceTask = {
+  parentId: string; department: Department; assignedTo?: string; assignedAt?: string; acceptedAt?: string;
+  preparingAt?: string; preparedAt?: string; readyAt?: string; acceptanceDueAt: string; dueAt: string;
+  warnedAt?: string; breachedAt?: string; completedAt?: string;
+};
 
 export interface Assignment {
   id: string;
@@ -26,6 +34,10 @@ export interface Assignment {
 }
 
 export interface Order {
+  serviceParent?: true;
+  serviceCategories?: Record<string, NonNullable<ReturnType<typeof serviceCategory>>>;
+  serviceTask?: ServiceTask;
+  serviceProgress?: { id: string; department: Department; status: string; delayed: boolean }[];
   id: string;
   room: string;
   items: string[];
@@ -35,6 +47,7 @@ export interface Order {
   createdAt: string;
   assignment?: Assignment;
   ros?: Delivery;
+  simulatedDelivery?: { legStartedAt: number };
   stockReserved?: boolean;
   loaded?: boolean;
   collected?: boolean;
@@ -49,6 +62,14 @@ export interface Order {
 }
 
 export interface Escalation {
+  serviceDeadline?: true;
+  serviceAlert?: {
+    parentId: string; taskId: string; department: Department; type: 'acceptance' | 'service' | 'recovery';
+    worker?: string; robot?: string; pickup?: string; deadline: string; stage: string;
+  };
+  acknowledged?: { by: string; at: string };
+  issue?: import('./pal/guest-service').RoomIssue;
+  access?: import('./pal/guest-service').RoomAccess;
   emergency?: import('./pal/guest-emergency').EmergencyKind;
   fulfillment?: FulfillmentReport;
   id?: string;
@@ -69,8 +90,12 @@ export type FulfillmentReport = { kind: 'missing-items' | 'wrong-items' | 'damag
 export type Stock = Record<string, number>;
 
 export interface StoreState {
+  serviceEnabled?: boolean;
+  workerAvailability?: Record<string, WorkerAvailability>;
   simulation?: 'ros102';
   hotelSimulation?: boolean;
+  simulatedDeliveries?: boolean;
+  roomDirectory?: { rooms: Stay[]; formerRooms: Stay[] };
   connection?: Connection;
   orders: Order[];
   escalations: Escalation[];
@@ -85,6 +110,7 @@ export type StoreAction =
   | { type: 'INVENTORY'; action: InventoryAction }
   | { type: 'BILLING'; action: BillingAction }
   | { type: 'ASSIGN_ORDER'; id: string; robotId: string; missionId: string; owner?: string }
+  | { type: 'START_SIMULATED_DELIVERY'; id: string }
   | { type: 'CONFIRM_LOAD' | 'RELEASE_ORDER' | 'INTERRUPT_MISSION' | 'CONFIRM_HANDOVER'; id: string; missionId: string; actor?: string }
   | { type: 'SYNC_MISSION'; id: string; missionId: string; robotId: string; phase: Phase; progress: number; atDesk: boolean; binOpen: boolean; collected?: boolean;
     position?: Assignment['position']; scene?: SimulatorPose }
@@ -92,6 +118,7 @@ export type StoreAction =
   | { type: 'CANCEL_ORDER'; id: string; at?: string }
   | { type: 'CHANGE_ROOM'; id: string; room: string }
   | { type: 'ADD_ESCALATION'; escalation: Escalation }
+  | { type: 'SET_SERVICE_ACCESS'; id: string; access: NonNullable<Escalation['access']> }
   | { type: 'UPDATE_ESCALATION'; index: number; changes: Partial<Escalation> }
   | { type: 'RESET_DEMO' };
 
@@ -100,7 +127,7 @@ export function createDemoState(): StoreState {
     orders: [
       {
         id: 'demo-order-1',
-        room: '1002',
+        room: deliveryRoom,
         items: ['Chai', 'Water bottle'],
         total: 45,
         phase: 'Queued',
@@ -109,7 +136,7 @@ export function createDemoState(): StoreState {
       },
       {
         id: 'demo-order-2',
-        room: '2013',
+        room: '203',
         items: ['Paneer sandwich'],
         total: 110,
         phase: 'En route',
@@ -118,7 +145,7 @@ export function createDemoState(): StoreState {
       },
       {
         id: 'demo-order-3',
-        room: '3014',
+        room: '304',
         items: ['Extra blanket', 'Towel'],
         total: 0,
         phase: 'Delivered',
@@ -130,7 +157,7 @@ export function createDemoState(): StoreState {
       {
         originalText: 'कमरे का एसी काम नहीं कर रहा है।',
         englishTranslation: 'The air conditioner in the room is not working.',
-        room: '3005',
+        room: '305',
         urgency: 'High',
         status: 'Open',
         createdAt: '2026-01-01T04:35:00.000Z',
@@ -153,7 +180,8 @@ export function orderPhase(phase: string) {
 
 export function canDispatch(state: StoreState, order: Order, groundFloor = Boolean(state.simulation)) {
   const stay = state.billing?.stays[order.stayRoom ?? order.room];
-  return orderPhase(order.phase) === 'QUEUED' && !order.assignment &&
+  return !order.serviceParent && (!order.serviceTask || Boolean(order.serviceTask.readyAt)) &&
+    orderPhase(order.phase) === 'QUEUED' && !order.assignment &&
     (!stay || (!stay.checkedOutAt && (!order.stayId || order.stayId === stay.id))) &&
     (groundFloor ? hasDeliveryRoute(order.room) : hasRobotRoute(order.room)) && !order.fulfillmentIssue && chargeForOrder(state.billing, order.id)?.status !== 'choice';
 }
@@ -231,8 +259,16 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
       if (!lines || (action.expectedLines && !sameLines(lines, action.expectedLines))) return state;
       const total = lineTotal(lines);
       if (!isWhole(total)) return state;
+      const categories = state.serviceEnabled ? lines.map(line => [line.itemId, serviceCategory(inventory.items[line.itemId]?.category ?? '')] as const) : [];
+      const serviceParent = categories.length > 0 && categories.every(([, category]) => category);
+      if (state.serviceEnabled && /-(fnb|housekeeping)$/u.test(action.order.id) ||
+          serviceParent && (action.order.id.length > 77 ||
+            state.orders.some(order => ['fnb', 'housekeeping'].some(department => order.id === `${action.order.id}-${department}`)))) return state;
       const waiting = {
         ...action.order, phase: 'QUEUED', eta: '—', stayId: stay.id, stayRoom: stay.room,
+        serviceParent: serviceParent ? true as const : undefined,
+        serviceCategories: serviceParent ? Object.fromEntries(categories) as Order['serviceCategories'] : undefined,
+        serviceTask: undefined, serviceProgress: undefined,
         total: total / 100, lines,
         assignment: undefined, stockReserved: true, loaded: false, collected: false,
       };
@@ -252,6 +288,12 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
           order.lines && sameLines(revised.lines, order.lines)) return state;
       const updated = { ...order, items: action.items, lines: revised.lines, total: lineTotal(revised.lines) / 100,
         ...(order.preferences && { preferences: order.preferences.filter(({ itemId }) => action.items.includes(itemId)) }) };
+      if (order.serviceParent) {
+        const categories = revised.lines.map(line => [line.itemId,
+          serviceCategory(revised.inventory.items[line.itemId]?.category ?? '')] as const);
+        if (categories.some(([, category]) => !category)) return state;
+        updated.serviceCategories = Object.fromEntries(categories) as Order['serviceCategories'];
+      }
       const billing = voidUnpaidCharge(state.billing, order.id)!;
       if (!updated.total) delete billing.charges[charge.id];
       return {
@@ -273,7 +315,7 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
     }
 
     case 'ASSIGN_ORDER': {
-      const groundFloor = Boolean(state.simulation) || action.owner === 'ros102';
+      const groundFloor = Boolean(state.simulation) || action.owner === 'ros102' || action.owner === 'simulated';
       if (!order || !canDispatch(state, order, groundFloor) || !action.missionId ||
           (!groundFloor && !robotRoster.some(({ id }) => id === action.robotId)) ||
           state.orders.some(({ assignment }) => assignment?.robotId === action.robotId || assignment?.id === action.missionId)) return state;
@@ -332,6 +374,7 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
     }
 
     case 'CANCEL_ORDER': {
+      if (order?.serviceTask || order?.serviceParent && order.loaded) return state;
       if (!order || order.collected || !['QUEUED', 'COLLECTING', 'EN_ROUTE', 'ARRIVED'].includes(orderPhase(order.phase))) return state;
       const inventory = order.stockReserved && !order.loaded && !assignment?.loadConfirmed
         ? moveOrderStock(inventoryFor(state), order.id, action.at ?? order.createdAt, order.items, 'return')
@@ -344,12 +387,18 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
     case 'CHANGE_ROOM': {
       const room = action.room;
       if (!order || assignment || orderPhase(order.phase) !== 'QUEUED' ||
-          (!validRoom(room) && !Object.hasOwn(state.billing?.stays ?? {}, room))) return state;
+          !validRoom(room)) return state;
       return replace({ ...order, room, eta: '—' });
     }
 
     case 'ADD_ESCALATION':
       return { ...state, escalations: [...state.escalations, action.escalation] };
+
+    case 'SET_SERVICE_ACCESS': {
+      const index = state.escalations.findIndex(({ id }) => id === action.id);
+      if (index < 0) return state;
+      return storeReducer(state, { type: 'UPDATE_ESCALATION', index, changes: { access: action.access, claimedBy: undefined } });
+    }
 
     case 'UPDATE_ESCALATION':
       return {
@@ -361,5 +410,7 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
 
     case 'RESET_DEMO':
       return restoreOrders(createDemoState());
+    case 'START_SIMULATED_DELIVERY':
+      return state; // The authenticated server reserves the simulated robot.
   }
 }

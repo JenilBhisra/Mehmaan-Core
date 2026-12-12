@@ -16,7 +16,8 @@ const server = spawn(process.execPath, [
   'node_modules/next/dist/bin/next', 'start', '-H', '127.0.0.1', '-p', String(port),
 ], {
   env: { ...process.env, MEHMAAN_MOCK_VIDEO_BUILD: '1', MEHMAAN_MOCK_ECHO_LOG: echoLog, MEHMAAN_BLOCK_SPEECH_NETWORK: '1',
-    PAL_MODE: 'live', PAL_DB_PATH: join(fixtureDir, 'pal.sqlite'), PAL_DATABASE_URL: '',
+    PAL_MODE: 'live', PAL_ACCESS_MODE: 'demo', PAL_DB_PATH: join(fixtureDir, 'pal.sqlite'), PAL_DATABASE_URL: '',
+    PAL_DATABASE_DIRECT_URL: '', MEHMAAN_CORE_DATABASE_URL: '', MEHMAAN_CORE_ENABLED: 'false', RESEND_API_KEY: '',
     TAVUS_GUEST_API_KEY: 'mock-guest', TAVUS_GUEST_PAL_ID: 'mock-guest', TAVUS_STAFF_API_KEY: 'mock-staff',
     TAVUS_STAFF_PAL_ID: 'mock-staff', GROQ_API_KEY: '', SARVAM_API_KEY: 'mock-speech', NEXT_TELEMETRY_DISABLED: '1' },
 });
@@ -98,7 +99,7 @@ async function open(role, mobile, transcripts) {
     await delay(260);
     if (!page.isClosed()) await emit('conversation.stopped_speaking');
   });
-  await page.goto(base);
+  await page.goto(base + '/login');
   if (role === 'staff') await page.getByRole('button', { name: 'Staff', exact: true }).click();
   const assistant = role === 'staff' ? 'MAYA' : 'VAANI';
   await page.getByRole('region', { name: assistant + ' video panel' }).getByRole('button', { name: 'Start video call' }).click();
@@ -161,7 +162,8 @@ try {
     }
     await guest.speak('Two 500 ml water bottles.', 1);
     await guest.card.getByRole('heading', { name: 'Review your order' }).waitFor();
-    await guest.card.getByText('2 × ₹20', { exact: true }).waitFor();
+    const waterLine = guest.card.locator('dl > div').filter({ has: guest.page.getByText(/^2 × Water bottle(?: 500 ml)?$/u) });
+    await waterLine.getByText('₹40', { exact: true }).waitFor();
     await guest.speak('Yes, confirm', 2, false);
     await guest.liveCaptions.getByText('You · live', { exact: true }).waitFor();
     await guest.card.getByRole('heading', { name: 'Choose how to pay' }).waitFor();
@@ -200,8 +202,12 @@ try {
     await staff.card.getByText('₹50', { exact: true }).waitFor();
     await staff.page.screenshot({ path: join(screenshots, `maya-${screen}-stock.png`) });
     if (mobile) {
-      await staff.card.getByRole('button', { name: 'Confirm' }).evaluate((node) => { node.click(); node.click(); });
+      const confirm = staff.card.getByRole('button', { name: 'Confirm' }).and(staff.page.locator(':enabled'));
+      await confirm.evaluate((node) => { node.click(); node.click(); }, undefined, { timeout: 10_000 });
       await staff.card.getByRole('heading', { name: 'Burger added' }).waitFor();
+      const { state } = await (await staff.ctx.request.get(base + '/api/pal')).json();
+      const burgers = Object.values(state.inventory.items).filter(({ englishName }) => englishName === 'Burger');
+      assert.deepEqual(burgers.map(({ quantity, pricePaise }) => [quantity, pricePaise]), [[50, 5000]]);
     }
     await staff.finish();
   }

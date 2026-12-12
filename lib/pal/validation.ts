@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { replyLocales } from '../voice/languages';
+import { replyLocales, voiceLocales } from '../voice/languages';
 import { workerUsername } from './worker-accounts';
 import { foodFactsSchema } from '../food-facts';
 
@@ -17,9 +17,10 @@ export const hotelCommand = z.discriminatedUnion('op', [
   z.object({ op: z.literal('guest-login'), code: z.string().trim().regex(/^[A-Za-z0-9_-]{43}$/u) }),
   z.object({ op: z.literal('sign-out') }),
   z.object({ op: z.literal('add-room'), room }),
-  z.object({ op: z.literal('check-in'), room, email: guestEmail }),
+  z.object({ op: z.literal('check-in'), room, email: guestEmail, reservation: z.string().uuid().optional() }),
   z.object({ op: z.literal('guest-invite'), room, stayId: key, email: guestEmail.optional() }),
   z.object({ op: z.literal('close-stay'), room, stayId: key }),
+  z.object({ op: z.literal('transfer-stay'), room, stayId: key, destination: room }),
   z.object({ op: z.literal('retry-guest-email'), id: key }),
 ]);
 const method = z.enum(['cash', 'online']);
@@ -68,6 +69,7 @@ export const storeAction = z.discriminatedUnion('type', [
     status: z.literal('Resolved').optional(), englishTranslation: z.string().max(1000).optional(),
   }) }),
   z.object({ type: z.literal('ASSIGN_ORDER'), ...mission, robotId: z.enum(['robot_1', 'robot_2', 'robot_3']) }),
+  z.object({ type: z.literal('START_SIMULATED_DELIVERY'), id: key }),
   z.object({ type: z.enum(['CONFIRM_LOAD', 'RELEASE_ORDER', 'INTERRUPT_MISSION', 'CONFIRM_HANDOVER']), ...mission }),
   syncMission,
   z.object({ type: z.literal('RECOVER_ORDER'), id: key, missionId: key.optional(), delivered: z.boolean().optional() }),
@@ -77,20 +79,25 @@ export const storeAction = z.discriminatedUnion('type', [
 ]);
 
 const turn = z.object({
-  turnId: key, locale: z.enum(replyLocales),
+  voiceConfidence: z.number().min(0).max(1).optional(),
+  voiceMode: z.enum(['automatic', 'manual']).optional(),
+  confirmationTarget: key.nullable().optional(),
+  turnId: key, locale: z.enum(replyLocales), inputLocale: z.enum(voiceLocales).optional(),
   transcript: text.optional(), alternativeTranscript: text.optional(), confirm: key.optional(), cancel: z.literal(true).optional(), recap: z.literal(true).optional(),
   welcome: z.literal(true).optional(), newConversation: z.literal(true).optional(),
   payment: z.object({ orderId: key, method: z.enum(['online', 'room', 'cash']) }).optional(), paymentComplete: key.optional(),
-}).refine((body) => (!body.newConversation || body.welcome) &&
+}).refine((body) => (!body.newConversation || body.welcome) && (body.confirmationTarget === undefined || body.transcript) &&
   [body.transcript, body.confirm, body.cancel, body.recap, body.welcome, body.payment, body.paymentComplete].filter(Boolean).length === 1);
 export const requestBody = z.discriminatedUnion('op', [
   z.object({ op: z.literal('local-role'), role: z.enum(['guest', 'staff']) }),
   // Older open tabs can still send these requests. The API rejects both operations.
   z.object({ op: z.literal('local-fleet') }),
   z.object({ op: z.literal('worker-fleet') }),
+  z.object({ op: z.literal('worker-availability'), availability: z.enum(['AVAILABLE', 'BUSY', 'OFFLINE']) }),
+  z.object({ op: z.literal('service-intervention'), id: key, worker: workerUsername.optional() }),
   z.object({ op: z.literal('manual'), requestId: key, action: storeAction }),
   z.object({ op: z.literal('worker-request'), requestId: key,
-    action: z.object({ kind: z.enum(['claim', 'release', 'complete', 'report-missing', 'clear-issue']), type: z.enum(['order', 'service']), id: key,
+    action: z.object({ kind: z.enum(['claim', 'prepare', 'prepared', 'handoff', 'release', 'complete', 'report-missing', 'clear-issue']), type: z.enum(['order', 'service']), id: key,
       completion: z.object({ completed: z.boolean(), note: z.string().max(500) }).optional() }) }),
   z.object({ op: z.literal('turn'), turn, video: z.literal(true).optional() }),
   z.object({ op: z.literal('live-start'), explicit: z.literal(true), locale: z.enum(replyLocales).optional() }),
