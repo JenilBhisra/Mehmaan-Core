@@ -5,6 +5,7 @@
   "scripts": {
     "dev:hotel": "bash \"ROS2 Simulation/start-hotel.bash\"",
     "dev": "next dev --webpack --hostname localhost --port 3000",
+    "dev:all": "node tooling/start-core-dev.mjs",
     "dev:core": "node tooling/start-core-dev.mjs",
     "build": "next build --webpack",
     "start": "next start",

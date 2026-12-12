@@ -47,6 +47,7 @@ export interface Order {
   createdAt: string;
   assignment?: Assignment;
   ros?: Delivery;
+  simulatedDelivery?: { legStartedAt: number };
   stockReserved?: boolean;
   loaded?: boolean;
   collected?: boolean;
@@ -93,6 +94,7 @@ export interface StoreState {
   workerAvailability?: Record<string, WorkerAvailability>;
   simulation?: 'ros102';
   hotelSimulation?: boolean;
+  simulatedDeliveries?: boolean;
   roomDirectory?: { rooms: Stay[]; formerRooms: Stay[] };
   connection?: Connection;
   orders: Order[];
@@ -108,6 +110,7 @@ export type StoreAction =
   | { type: 'INVENTORY'; action: InventoryAction }
   | { type: 'BILLING'; action: BillingAction }
   | { type: 'ASSIGN_ORDER'; id: string; robotId: string; missionId: string; owner?: string }
+  | { type: 'START_SIMULATED_DELIVERY'; id: string }
   | { type: 'CONFIRM_LOAD' | 'RELEASE_ORDER' | 'INTERRUPT_MISSION' | 'CONFIRM_HANDOVER'; id: string; missionId: string; actor?: string }
   | { type: 'SYNC_MISSION'; id: string; missionId: string; robotId: string; phase: Phase; progress: number; atDesk: boolean; binOpen: boolean; collected?: boolean;
     position?: Assignment['position']; scene?: SimulatorPose }
@@ -312,7 +315,7 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
     }
 
     case 'ASSIGN_ORDER': {
-      const groundFloor = Boolean(state.simulation) || action.owner === 'ros102';
+      const groundFloor = Boolean(state.simulation) || action.owner === 'ros102' || action.owner === 'simulated';
       if (!order || !canDispatch(state, order, groundFloor) || !action.missionId ||
           (!groundFloor && !robotRoster.some(({ id }) => id === action.robotId)) ||
           state.orders.some(({ assignment }) => assignment?.robotId === action.robotId || assignment?.id === action.missionId)) return state;
@@ -407,5 +410,7 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
 
     case 'RESET_DEMO':
       return restoreOrders(createDemoState());
+    case 'START_SIMULATED_DELIVERY':
+      return state; // The authenticated server reserves the simulated robot.
   }
 }

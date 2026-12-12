@@ -13,8 +13,15 @@ export function WorkerDeliveryControls({ order }: { order: OrderRequest }) {
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState('');
   const { delivery } = order;
-  const groundFloorRobot = robotForRoom(order.room);
-  const robot = robotStatuses.find(r => r.id === groundFloorRobot);
+  const routeRobot = robotForRoom(order.room);
+  const robot = robotStatuses.find(r => r.id === routeRobot);
+  const simulationRobot = state.hotelSimulation ? routeRobot : undefined;
+  const showLoad = !delivery?.loadConfirmed && (order.status === 'Claimed' || delivery?.phase === 'COLLECTING');
+  const prepared = !order.service || Boolean(order.service.preparedAt || order.service.readyAt);
+  const canStartSimulated = state.simulatedDeliveries && routeRobot && !delivery && prepared && robot?.available;
+  const canConfirmLive = Boolean(simulationRobot) && delivery?.phase === 'COLLECTING' &&
+    delivery.binOpen && !delivery.interrupted;
+  const canConfirmLoad = !order.paymentPending && !order.issue && (canStartSimulated || canConfirmLive);
 
   async function apply(action: () => Promise<boolean>) {
     setBusy(true);
@@ -23,21 +30,26 @@ export function WorkerDeliveryControls({ order }: { order: OrderRequest }) {
     setBusy(false);
   }
 
-  if (state.hotelSimulation && groundFloorRobot) {
-    return <div className="ops-delivery-actions">
-      <p>{dispatchStatus(order, robot)}</p>
-      <Link prefetch={false} href={'/simulation/staff?order=' + encodeURIComponent(order.id)}>Open Room {order.room} simulation</Link>
-      {!order.service && !delivery && order.status === 'Claimed' && <button className="btn btn-primary" type="button"
-        disabled={busy || !!order.issue || order.paymentPending || !robot?.available}
-        onClick={() => void apply(() => dispatch({ type: 'ASSIGN_ORDER', id: order.id,
-          robotId: groundFloorRobot, missionId: crypto.randomUUID() }))}>Assign delivery robot</button>}
-      {order.service && delivery?.binOpen && !delivery.loadConfirmed && delivery.phase === 'COLLECTING' && !delivery.interrupted &&
-        <button className="btn btn-primary" type="button" disabled={busy || Boolean(order.issue)}
-          onClick={() => void apply(() => dispatch({ type: 'CONFIRM_LOAD', id: order.id, missionId: delivery.id }))}>Confirm loading</button>}
-      {issue && <p role="alert">{issue}</p>}
-    </div>;
-  }
-  return <p>{dispatchStatus(order, robot)}</p>;
+  return <div className="ops-delivery-actions">
+    <p>{dispatchStatus(order, robot)}</p>
+    {simulationRobot && <Link prefetch={false} href={'/simulation/staff?order=' + encodeURIComponent(order.id)}>Open Room {order.room} simulation</Link>}
+    {simulationRobot && !order.service && !delivery && order.status === 'Claimed' && <button className="btn btn-primary" type="button"
+      disabled={busy || !!order.issue || order.paymentPending || !robot?.available}
+      onClick={() => void apply(() => dispatch({ type: 'ASSIGN_ORDER', id: order.id,
+        robotId: simulationRobot, missionId: crypto.randomUUID() }))}>Assign delivery robot</button>}
+    {showLoad && <>
+      <button className="btn btn-primary" type="button" disabled={busy || !canConfirmLoad}
+        onClick={() => {
+          if (!canConfirmLoad) return;
+          if (canStartSimulated) void apply(() => dispatch({ type: 'START_SIMULATED_DELIVERY', id: order.id }));
+          else if (delivery) void apply(() => dispatch({ type: 'CONFIRM_LOAD', id: order.id, missionId: delivery.id }));
+        }}>Confirm bin loaded</button>
+      {state.simulatedDeliveries && !prepared && <small>Mark preparation complete before loading the bin.</small>}
+      {state.simulatedDeliveries && prepared && routeRobot && !robot?.available && <small>Wait for the robot to return to pickup.</small>}
+      {!state.hotelSimulation && !state.simulatedDeliveries && <small>Live robot simulation is off. Loading confirmation requires an open bin at pickup.</small>}
+    </>}
+    {issue && <p role="alert">{issue}</p>}
+  </div>;
 }
 
 export function WorkerDeliveryRecovery({ order }: { order: OrderRequest }) {

@@ -1,10 +1,12 @@
 'use client';
-import { robotForRoom } from '../ROS2 Simulation/phase4b/routes';
+import { floorNames, floorView, robotForRoom, robots, type RobotId } from '../ROS2 Simulation/phase4b/routes';
+import ArchitecturalView from '../ROS2 Simulation/phase4a/ArchitecturalView';
 import { departments } from '../lib/service-departments';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useStore } from '../lib/store';
+import type { RobotStatus } from '../lib/pal/contracts';
 import { dispatchStatus, workerRequestNeedsAttention, type WorkerRequest, type WorkerUpdate } from '../lib/worker-requests';
 import GroundFloorPreview from '../ROS2 Simulation/phase3/GroundFloorPreview';
 import { resolutionNoteLimit, serviceCompletionError, serviceWorkOutstanding, type ServiceCompletion } from '../lib/service-resolution';
@@ -36,6 +38,26 @@ function description(row: WorkerRequest) {
   if (row.type === 'service') return row.relatedOrderId ? `${row.description} · Order ${row.relatedOrderId.slice(0, 8)}` : row.description;
   const items = row.items.map(({ name, quantity }) => `${quantity} × ${name}`).join(', ');
   return row.preferences?.length ? `${items} · Preferences: ${row.preferences.map(({ text }) => text).join(', ')}` : items;
+}
+
+function SimulatedFleet({ statuses }: { statuses: RobotStatus[] }) {
+  const [selected, setSelected] = useState<RobotId>();
+  const floor = selected ?? robots.find(id => statuses.some(robot => robot.id === id && robot.room)) ?? 'robot_1';
+  const current = statuses.find(robot => robot.id === floor);
+
+  return <section className="ops-panel ops-robot" aria-label="Simulated fleet">
+    <nav className="ops-delivery-actions" aria-label="Fleet floors">
+      {robots.map(id => <button key={id} type="button" className="btn btn-secondary"
+        aria-pressed={floor === id} onClick={() => setSelected(id)}>{floorNames[id]}</button>)}
+    </nav>
+    <ArchitecturalView view={floorView[floor]} robot={current?.simulatedSample ?? null} />
+    <div className="ops-delivery-actions">
+      <strong>Robot {floor.slice(-1)} · {floorNames[floor]}</strong>
+      <span>{current?.label ?? 'Awaiting status'}{current?.room && ` · Room ${current.room}`}</span>
+      {current?.progress !== undefined && <progress aria-label="Robot travel progress" value={current.progress} max={100} />}
+      <Link href="/simulation/preview" prefetch={false}>Recorded delivery</Link>
+    </div>
+  </section>;
 }
 
 function ServiceResolution({ id, busy, onComplete }: { id: string; busy: boolean; onComplete: (completion: ServiceCompletion) => void }) {
@@ -192,7 +214,7 @@ export default function WorkerDashboard({ workerId }: { workerId: string }) {
           tab === 'history' || tab === 'performance' ? workforceView && actor &&
             <WorkforceHistory key={tab} actor={actor.id} date={workforceView.date} zone={workforceView.zone} performance={tab === 'performance'} /> :
           tab === 'fleet' ? <div className="ops-delivery-sections">
-          <GroundFloorPreview />
+          {state.simulatedDeliveries ? <SimulatedFleet statuses={robotStatuses} /> : <GroundFloorPreview />}
           {interrupted.length > 0 && <section className="ops-delivery-sections" aria-label="Interrupted deliveries">
             <h2 className="card-title">Needs attention</h2>
             {interrupted.map((order) => order.type === 'order' && <WorkerDeliveryRecovery key={order.id} order={order} />)}
@@ -214,7 +236,7 @@ export default function WorkerDashboard({ workerId }: { workerId: string }) {
                 <p>{row.service.pickup ?? 'Pickup unavailable'} · {row.service.robot?.replace('robot_', 'Robot ') ?? 'No robot'} · Parent {row.service.parentId}</p>
                 <p>Due {new Date(row.service.dueAt).toLocaleTimeString()} · {Math.max(0, Math.ceil((Date.parse(row.service.dueAt) - now) / 1000))} s remaining</p>
                 {row.service.warnedAt && <p role="status">{row.service.breachedAt ? 'Service deadline exceeded' : 'Service deadline approaching'}</p>}
-                {!row.service.readyAt && !row.issue && <button type="button" className="btn btn-primary" disabled={busy || !row.service.pickup && Boolean(row.service.preparedAt)}
+                {!row.service.readyAt && !row.issue && !(state.simulatedDeliveries && row.service.preparedAt) && <button type="button" className="btn btn-primary" disabled={busy || !row.service.pickup && Boolean(row.service.preparedAt)}
                   onClick={() => void update(row.service?.preparedAt ? 'handoff' : row.service?.preparingAt ? 'prepared' : 'prepare', row)}>
                   {row.service.preparedAt ? 'Confirm items at pickup station' : row.service.preparingAt ? 'Mark preparation complete' : 'Start preparation'}
                 </button>}

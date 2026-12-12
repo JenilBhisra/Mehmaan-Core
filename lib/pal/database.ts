@@ -12,6 +12,7 @@ import { hotelAccess } from './hotel-mode';
 import { reconcileService } from './service-orchestration';
 import { reconcileWorkforce } from './workforce';
 import { createDemoState, restoreOrders, type StoreAction, type StoreState } from '../operations';
+import { advanceSimulatedDeliveries } from './simulated-delivery';
 import type { CreationQuestion, StockPlan } from '../voice/inventory-command';
 import type { ActionReceipt, ActionSummary, Actor, Turn, TurnResult } from './contracts';
 import type { GuestEmailJob } from './guest-mail-outbox';
@@ -92,6 +93,7 @@ function transact<T>(doc: RecordState, work: Work<T>, write: boolean) {
   if (!write || !hotelAccess()) return work(doc);
   if (process.env.PAL_SERVICE_ORCHESTRATION === '1' && !doc.state.serviceEnabled)
     doc.state = { ...doc.state, serviceEnabled: true };
+  advanceSimulatedDeliveries(doc);
   reconcileService(doc);
   reconcileWorkforce(doc);
   const result = work(doc);

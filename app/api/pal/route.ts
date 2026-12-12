@@ -18,6 +18,7 @@ import { dispatchGuestEmails, guestMailSettings } from '../../../lib/pal/guest-m
 import { workerAccounts } from '../../../lib/pal/worker-accounts';
 import { advanceServiceTask, receptionServiceAction, receptionServiceReply, reconcileService, serviceSummary, serviceVoiceCommand, serviceWorkers, setWorkerAvailability, workerDepartment } from '../../../lib/pal/service-orchestration';
 import { projectHotelFleet, runWorkerDelivery } from '../../../lib/pal/worker-fleet';
+import { simulatedDeliveriesEnabled, simulatedTransitionDue } from '../../../lib/pal/simulated-delivery';
 import { answerWorkerTurn } from '../../../lib/pal/worker-assistant';
 import { recoverLastReply } from '../../../lib/pal/conversation-recovery';
 import { applyTurn } from '../../../lib/pal/conversation';
@@ -70,7 +71,8 @@ const sessionKey = (request: Request) => {
 function view(doc: RecordState, session: Session, recover = false) {
   if (!recover) reconcileService(doc);
   const localDemo = !hotelAccess();
-  const hotelFleet = localDemo ? undefined : projectHotelFleet(doc);
+  const simulatedDeliveries = simulatedDeliveriesEnabled();
+  const hotelFleet = localDemo ? undefined : projectHotelFleet(doc, true);
   const state = hotelFleet?.state ?? doc.state;
   const scoped = viewState(state, session.actor);
   const actorState = !localDemo && session.actor.role === 'staff'
@@ -78,14 +80,19 @@ function view(doc: RecordState, session: Session, recover = false) {
   const hotelSimulation = ros.hotelEnabled() && (session.actor.role !== 'guest' || hasDeliveryRoute(session.actor.room));
   return {
     state: hotelSimulation ? ros.dashboard(actorState, ros.hotelScope, session.actor.role === 'guest' ? robotForRoom(session.actor.room) : undefined) :
-      state.simulation ? ros.dashboard(actorState, demoKey()!) : actorState, revision: doc.revision, actor: session.actor,
+      state.simulation ? ros.dashboard(actorState, demoKey()!) : { ...actorState, simulatedDeliveries }, revision: doc.revision, actor: session.actor,
     ...(session.actor.role === 'guest' && { guestLocale: session.conversation.guestLocale }),
     live: liveAvailable(session.actor.role), last: recover ? recoverLastReply(state, session) : session.conversation.last, localDemo,
     ...(session.actor.role === 'guest' && verifiedCoreDatabase(process.env.PAL_DATABASE_URL || '') && { guestMemory: true }),
-    ...(session.actor.role !== 'guest' && hotelFleet && { fleet: session.actor.role === 'worker' && state.serviceEnabled ?
-      hotelFleet.fleet.filter(robot => state.orders.some(order => order.claimedBy === (session.actor.role === 'worker' && session.actor.workerId) &&
-        order.assignment?.robotId === robot.id)) : hotelFleet.fleet }),
-    ...(hotelFleet && session.actor.role !== 'guest' && { workerRequests: workerRequests(state, workerAccounts(), hotelSimulation,
+    ...(session.actor.role !== 'guest' && hotelFleet && { fleet: session.actor.role === 'worker' && (state.serviceEnabled || simulatedDeliveries) ?
+      hotelFleet.fleet.flatMap(robot => {
+        const own = state.orders.some(order => order.claimedBy === (session.actor.role === 'worker' && session.actor.workerId) &&
+          order.assignment?.robotId === robot.id);
+        if (own) return [robot];
+        return simulatedDeliveries ? [{ ...robot, room: undefined, progress: undefined,
+          simulatedSample: robot.available ? robot.simulatedSample : undefined }] : [];
+      }) : hotelFleet.fleet }),
+    ...(hotelFleet && session.actor.role !== 'guest' && { workerRequests: workerRequests(state, workerAccounts(), hotelSimulation || simulatedDeliveries,
       session.actor.role === 'worker' ? session.actor.workerId : undefined) }),
     ...(state.serviceEnabled && session.actor.role === 'worker' && { department: workerDepartment(session.actor.workerId) }),
     ...(state.serviceEnabled && session.actor.role === 'staff' && { serviceAnalytics: serviceSummary(state), serviceWorkers: serviceWorkers(doc) }),
@@ -135,10 +142,15 @@ export async function GET(request: Request) {
         if (!actor) return unauthorized();
         return actor.role === 'staff' ? json(operationsReport(doc, actor)) : json({ error: 'Reception access required.' }, 403);
       }, false);
-      const data = await withDatabase((doc) => {
+      const dashboard = (doc: RecordState) => {
         const session = sessionForRequest(doc, existing, request);
         return session && { dashboard: view(doc, session, true), mailDue: session.actor.role === 'staff' && guestMailDue(doc) };
+      };
+      const snapshot = await withDatabase(doc => {
+        if (!sessionForRequest(doc, existing, request)) return;
+        return doc.state.orders.some(order => simulatedTransitionDue(order)) ? 'advance' as const : dashboard(doc);
       }, false);
+      const data = snapshot === 'advance' ? await withDatabase(dashboard) : snapshot;
       if (!data) return unauthorized();
       if (data.mailDue) scheduleGuestEmails();
       return json(data.dashboard);

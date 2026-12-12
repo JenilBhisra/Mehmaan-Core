@@ -1,20 +1,24 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { createInterface } from 'node:readline';
 import { setTimeout as pause } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import nextEnv from '@next/env';
 import pg from 'pg';
 import { DatabaseConfigError, verifyDevelopmentTarget } from '../lib/database-config.ts';
 import { guestAppOrigin } from '../lib/pal/hotel-mode.ts';
 
-const { loadedEnvFiles } = nextEnv.loadEnvConfig(process.cwd(), !process.argv.includes('--built'), { info() {}, error() {} });
+const root = fileURLToPath(new URL('..', import.meta.url));
+process.chdir(root);
+const { loadedEnvFiles } = nextEnv.loadEnvConfig(root, !process.argv.includes('--built'), { info() {}, error() {} });
 const host = process.argv.slice(2).find(arg => !arg.startsWith('--')) || process.env.MEHMAAN_CORE_DEV_HOST;
 const built = process.argv.includes('--built');
 const checkOnly = process.argv.includes('--check');
-const site = 'http://localhost:3000';
+const fresh = process.argv.includes('--fresh');
+const site = 'http://127.0.0.1:3000';
 const api = 'http://127.0.0.1:8051';
 const python = process.env.CORE_PYTHON || (process.platform === 'win32'
   ? '.mehmaan/core-python/Scripts/python.exe' : '.mehmaan/core-python/bin/python');
@@ -67,7 +71,9 @@ function start(name, command, args, env, onStderr) {
 function portAvailable(port) {
   return new Promise((resolve, reject) => {
     const server = createServer();
-    server.once('error', () => reject(new DatabaseConfigError('Loopback port ' + port + ' is unavailable.')));
+    server.once('error', error => reject(new DatabaseConfigError(error.code === 'EADDRINUSE'
+      ? 'Port 127.0.0.1:' + port + ' is in use. Identify its owner and stop the previous Mehmaan launcher before retrying.'
+      : 'Could not bind 127.0.0.1:' + port + ' (' + error.code + ').')));
     server.listen({ host: '127.0.0.1', port, exclusive: true }, () => server.close(resolve));
   });
 }
@@ -160,6 +166,9 @@ function preflight(command, args, env, message, inherit = false) {
 process.on('SIGINT', () => stop(0, true));
 process.on('SIGTERM', () => stop(0));
 try {
+  const revision = spawnSync('git', ['log', '-1', '--format=%h %D'], { encoding: 'utf8', windowsHide: true }).stdout?.trim();
+  console.log('Source checkout: ' + process.cwd() + (revision ? ' (' + revision + ')' : ''));
+  if (fresh && (built || checkOnly)) throw new DatabaseConfigError('--fresh is available only when starting development mode.');
   const localFile = loadedEnvFiles.find(file => file.path === '.env.local');
   if (!localFile) console.log('No .env.local was loaded. Copy .env.example to .env.local for persistent local settings.');
   const overridden = Object.entries(parseEnv(localFile?.contents ?? ''))
@@ -186,6 +195,16 @@ try {
     'CORE preflight failed. Check CORE_PYTHON, MEHMAAN_CORE_DATABASE_URL and MEHMAAN_ARTIFACT_ROOT.', true);
 
   if (!checkOnly) {
+    if (fresh && existsSync('.next/dev')) {
+      const archive = '.mehmaan/next-dev-archive/' + Date.now() + '-' + process.pid;
+      try {
+        mkdirSync('.mehmaan/next-dev-archive', { recursive: true });
+        renameSync('.next/dev', archive);
+      } catch (error) {
+        throw new DatabaseConfigError('Could not archive .next/dev (' + error.code + '). Close processes using this checkout and retry.');
+      }
+      console.log('Archived previous Next.js development output to ' + archive);
+    }
     start('CORE API', python, ['-m', 'uvicorn', 'brain.main:app', '--host', '127.0.0.1', '--port', '8051', '--no-access-log'], env);
     const headers = { authorization: 'Bearer ' + env.MEHMAAN_CORE_SERVICE_TOKEN, 'x-core-kind': 'hotel', 'x-core-scope': 'hotel' };
     await waitFor('CORE API', api + '/readyz', {}, 35000);
@@ -208,7 +227,9 @@ try {
     start('Next.js', process.execPath, ['node_modules/next/dist/bin/next', ...(built ? ['start'] : ['dev', '--webpack']),
       '-H', '127.0.0.1', '-p', '3000'], env);
     await waitFor('Website', site + '/', {}, 120000);
-    console.log('Website ' + site + ' | Command Centre ' + site + '/core | CORE health ' + api + '/readyz');
+    await waitFor('Sign-in', site + '/login', {}, 120000);
+    console.log('Website ' + site + ' | Sign-in ' + site + '/login | Command Centre ' + site + '/core | CORE health ' + api + '/readyz');
+    console.log('PAL access: ' + (process.env.PAL_ACCESS_MODE || 'demo') + '. Worker sign-in is available in hotel mode.');
     console.log('Press Ctrl+C in this terminal to stop the local stack.');
   }
 } catch (error) {

@@ -83,7 +83,9 @@ Set `PAL_ACCESS_MODE=hotel` and configure Reception and Worker credentials to tr
 
 ## MEHMAAN CORE development
 
-Reception staff can open the Training Laboratory and Brain Evolution after starting CORE with a verified development database. The lab generates synthetic datasets, trains four model families, and records independent evaluations before staff approval. [CORE startup, evaluation results and verification](docs/brain/PHASE_02_INITIAL_LEARNING.md)
+From the active checkout, run `npm run dev:all` (`npm.cmd run dev:all` in Windows PowerShell). The launcher uses the configured development database and starts Next.js from source, the CORE API and both background workers. Run `npm run dev:all -- --check` to validate the local environment first.
+
+Open [hotel sign-in](http://127.0.0.1:3000/login) to sign in as a Worker or Reception in hotel mode. Reception can open the [Command Centre](http://127.0.0.1:3000/core), including the Training Laboratory and Brain Evolution. [Startup and cache recovery](AGENTS.md#local-startup)
 
 ## Checks
 

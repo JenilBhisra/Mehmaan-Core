@@ -24,6 +24,7 @@ id_ed25519*
 *.log
 *.private.md
 AGENTS.md
+!/AGENTS.md
 CLAUDE.md
 .mehmaan/
 /brain/artifacts/

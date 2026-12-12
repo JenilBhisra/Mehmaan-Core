@@ -262,7 +262,25 @@ function Dashboard({ hotel }: { hotel: boolean }) {
           {!staff && hydrated && room && tab === 'checkout' && <Checkout room={room}
             onChoice={(id) => goGuest('orders', id)} onBill={() => goGuest('bill')} />}
           {!voiceCall && paymentPanel}
-          {tab === 'fleet' && <GroundFloorPreview />}
+          {tab === 'fleet' && (state.simulatedDeliveries && !staff ? <section className="ops-delivery-sections" aria-label="Simulated deliveries">
+            {state.orders.filter(order => order.simulatedDelivery).reverse().map(order => {
+              const mission = order.assignment;
+              const moving = order.phase === 'EN_ROUTE' || order.phase === 'RETURNING';
+              return <article className="ops-panel ops-robot" key={order.id}>
+                <h2 className="card-title">Delivery to Room {order.room}</h2>
+                <p>{displayOrderItems(order)}</p>
+                <p role="status">{mission?.interrupted ? 'Delivery interrupted' :
+                  order.phase === 'EN_ROUTE' ? 'Robot on the way to your room' :
+                  order.phase === 'ARRIVED' ? 'Robot at your door' :
+                  order.phase === 'RETURNING' ? 'Items collected · Robot returning to pickup' : 'Robot back at pickup'}</p>
+                {mission && moving && !mission.interrupted &&
+                  <progress aria-label="Robot travel progress" value={mission.progress} max={100} />}
+                {order.phase === 'ARRIVED' && mission?.binOpen && !mission.interrupted && <button type="button" className="btn btn-primary"
+                  onClick={() => void apply({ type: 'CONFIRM_HANDOVER', id: order.id, missionId: mission.id })}>Confirm items collected</button>}
+              </article>;
+            })}
+            {!state.orders.some(order => order.simulatedDelivery) && <p>Your delivery will appear here once the Worker loads the robot.</p>}
+          </section> : <GroundFloorPreview />)}
           {staff && tab === 'orders' && serviceAnalytics && <section className="ops-panel">
             <h2>MEHMAAN — Intelligent Service Orchestration</h2>
             {serviceAnalytics.map(row => <p key={row.department}>{row.name} · {row.requests} requests · {row.completed} completed · {row.breached} overdue
@@ -282,9 +300,12 @@ function Dashboard({ hotel }: { hotel: boolean }) {
                 <td>{displayOrderItems(row)}
                   {row.serviceProgress?.map(task => {
                     const child = state.orders.find(order => order.id === task.id);
+                    const missionId = child?.ros?.stage === 'collection' ? child.ros.mission :
+                      child?.simulatedDelivery && child.phase === 'ARRIVED' && child.assignment?.binOpen && !child.assignment.interrupted
+                        ? child.assignment.id : undefined;
                     return <div key={task.id} aria-live={staff ? undefined : 'polite'}><strong>{departments[task.department].name}</strong> · {task.status}{task.delayed && ' · Delayed'}
-                      {!staff && child?.ros?.stage === 'collection' && <button type="button" className="folio-link"
-                        onClick={() => void apply({ type: 'CONFIRM_HANDOVER', id: child.id, missionId: child.ros!.mission })}>Confirm items collected</button>}
+                      {!staff && child && missionId && <button type="button" className="folio-link"
+                        onClick={() => void apply({ type: 'CONFIRM_HANDOVER', id: child.id, missionId })}>Confirm items collected</button>}
                     </div>;
                   })}
                   {staff && row.serviceTask && <div>{departments[row.serviceTask.department].name} · Parent {row.serviceTask.parentId} · Due {new Date(row.serviceTask.dueAt).toLocaleTimeString()}

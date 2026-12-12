@@ -69,6 +69,7 @@ export const storeAction = z.discriminatedUnion('type', [
     status: z.literal('Resolved').optional(), englishTranslation: z.string().max(1000).optional(),
   }) }),
   z.object({ type: z.literal('ASSIGN_ORDER'), ...mission, robotId: z.enum(['robot_1', 'robot_2', 'robot_3']) }),
+  z.object({ type: z.literal('START_SIMULATED_DELIVERY'), id: key }),
   z.object({ type: z.enum(['CONFIRM_LOAD', 'RELEASE_ORDER', 'INTERRUPT_MISSION', 'CONFIRM_HANDOVER']), ...mission }),
   syncMission,
   z.object({ type: z.literal('RECOVER_ORDER'), id: key, missionId: key.optional(), delivered: z.boolean().optional() }),

@@ -12,6 +12,7 @@ import type { Session, RecordState } from './database';
 import { hotelAccess } from './hotel-mode';
 import { workerAccounts } from './worker-accounts';
 import { guestAmendmentBlock, guestCancellationBlock } from '../guest-order-policy';
+import { collectSimulatedDelivery } from './simulated-delivery';
 
 export const mode = () => process.env.PAL_MODE?.trim() === 'live' ? 'live' : 'demo';
 export const SESSION_COOKIE = 'mehmaan_pal';
@@ -168,6 +169,8 @@ export function runAction(state: StoreState, actor: Actor, action: StoreAction, 
       return guest ? state : storeReducer(state, action);
     case 'CONFIRM_HANDOVER':
       if (guest && (!owns || hotelAccess() && !order?.assignment?.binOpen)) return state;
+      if (order?.simulatedDelivery) return guest && owns && actor.stayId === order.stayId
+        ? collectSimulatedDelivery(state, order, action.missionId, actor.id, Date.parse(now)) : state;
       return storeReducer(state, { ...action, actor: actor.id });
     case 'ASSIGN_ORDER':
       // Live routes require a ROS station reservation.

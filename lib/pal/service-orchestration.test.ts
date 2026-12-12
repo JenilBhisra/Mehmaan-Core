@@ -8,6 +8,7 @@ import { GET, POST } from '../../app/api/pal/route';
 import { chargeForOrder } from '../billing';
 import { guestOrders, guestOrderStatus } from '../guest-tracking';
 import { inventoryFor, orderCatalog } from '../inventory';
+import { roomGeometry } from '../hotel/layout';
 import { canDispatch, storeReducer, type Order } from '../operations';
 import { pickupFor, serviceCategory, type Department } from '../service-departments';
 import { digest } from './access';
@@ -53,6 +54,63 @@ beforeEach(() => {
   })) vi.stubEnv(key, value);
 });
 afterEach(() => vi.unstubAllEnvs());
+
+test('loading starts a local delivery that only its guest can collect and frees the robot at pickup', async () => {
+  vi.stubEnv('MEHMAAN_SIMULATED_DELIVERIES', '1');
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    const started = Date.now();
+    const [workerCookie, otherWorker, visitor, neighbor] = await Promise.all([
+      worker('worker-2'), worker('worker-1'), guest('206'), guest('207'),
+    ]);
+    const quote = await turn(visitor, { transcript: 'Please send two towels.' });
+    await turn(visitor, { confirm: quote.result.pending.id });
+    const { id } = (await get(workerCookie)).workerRequests[0];
+    const manual = async (who: string, action: object) => (await (await post({
+      op: 'manual', requestId: crypto.randomUUID(), action,
+    }, who)).json()).applied;
+    const load = { type: 'START_SIMULATED_DELIVERY', id };
+    expect(await manual(workerCookie, load)).toBe(false);
+    for (const kind of ['claim', 'prepare', 'prepared']) {
+      const response = await post({ op: 'worker-request', requestId: crypto.randomUUID(), action: { kind, id, type: 'order' } }, workerCookie);
+      expect((await response.json()).applied).toBe(true);
+    }
+    expect(await manual(visitor, load)).toBe(false);
+    expect(await manual(workerCookie, load)).toBe(true);
+    expect(await manual(workerCookie, load)).toBe(false);
+    const current = async () => ((await get(visitor)).state.orders as Order[]).find(order => order.id === id)!;
+    const outbound = await current();
+    expect(outbound).toMatchObject({ phase: 'EN_ROUTE', room: '206', assignment: { robotId: 'robot_2', loadConfirmed: true } });
+    const robot = async (who: string) => (await get(who)).fleet.find((row: { id: string }) => row.id === 'robot_2');
+    const pickup = pickupFor('206', 'HOUSEKEEPING')!.goal;
+    expect((await robot(workerCookie)).simulatedSample).toMatchObject({ pose: pickup, stage: 'outbound' });
+    expect(await robot(otherWorker)).not.toHaveProperty('simulatedSample');
+    const collect = { type: 'CONFIRM_HANDOVER', id, missionId: outbound.assignment!.id };
+    expect(await manual(visitor, collect)).toBe(false);
+
+    vi.setSystemTime(started + 5000);
+    const inTransit = (await robot(workerCookie)).simulatedSample;
+    expect(inTransit.pose).not.toEqual(pickup);
+    expect(inTransit.pose).not.toEqual(roomGeometry('206').handoff);
+    vi.setSystemTime(started + 11000);
+    expect((await current()).phase).toBe('ARRIVED');
+    expect((await robot(workerCookie)).simulatedSample).toMatchObject({ pose: roomGeometry('206').handoff, lid: 1 });
+    expect(await manual(neighbor, collect)).toBe(false);
+    expect(await manual(visitor, collect)).toBe(true);
+    expect(await manual(visitor, collect)).toBe(false);
+    expect(await current()).toMatchObject({ phase: 'RETURNING', collected: true });
+    expect(await robot(workerCookie)).toMatchObject({ available: false, simulatedSample: { stage: 'returning', lid: 0 } });
+
+    vi.setSystemTime(started + 22000);
+    expect(await current()).toMatchObject({ phase: 'DONE', collected: true });
+    expect((await current()).assignment).toBeUndefined();
+    expect(await robot(workerCookie)).toMatchObject({
+      available: true, label: 'At pickup station', simulatedSample: { pose: pickup },
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 test('the seeded orderable inventory routes to 21 FNB and seven housekeeping items', () => {
   const counts = { FNB: 0, HOUSEKEEPING: 0 };

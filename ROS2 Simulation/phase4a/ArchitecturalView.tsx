@@ -6,9 +6,10 @@ import type { mountHotel, View } from './viewer';
 import styles from './preview.module.css';
 import type { Room } from '../../lib/hotel/layout';
 
-export default function ArchitecturalView({ view, replay = false, room, onRoom, status }: {
+export default function ArchitecturalView({ view, replay = false, room, onRoom, status, robot }: {
   view: View; replay?: boolean; room?: Room; onRoom?: (room: Room) => void;
   status?: Readonly<Partial<Record<Room, string>>>;
+  robot?: Parameters<ReturnType<typeof mountHotel>['showSample']>[0] | null;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const viewer = useRef<ReturnType<typeof mountHotel> | null>(null);
@@ -22,6 +23,12 @@ export default function ArchitecturalView({ view, replay = false, room, onRoom, 
     if (!engine || replay) return;
     if (room) engine.focusDoor(room);
   }, [engine, replay, room, view]);
+  useEffect(() => {
+    if (!engine || replay || robot === undefined) return;
+    engine.highlight(robot?.destination);
+    if (robot) engine.showSample(robot);
+    else engine.endReplay();
+  }, [engine, replay, robot, view]);
   useEffect(() => {
     const el = host.current;
     if (!el) return;
