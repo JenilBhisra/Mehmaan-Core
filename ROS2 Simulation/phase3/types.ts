@@ -15,7 +15,7 @@ export type Snapshot = {
   lidar?: { recent?: 'Stopped'|'Slowing'; replanned?: boolean; hits: [number,number][]; path: [number,number][]; pose: [number,number,number] | null; stamp: number; behavior: string };
   destination?: string;
   standalone?: 'docked' | 'running';
-  actor: string; canLoad: boolean; role: Role; link: Connection;
+  actor: string; canCollect?: boolean; canLoad: boolean; role: Role; link: Connection;
   order: null | { id: string; room: string; items: string; stage: Stage | 'queued'; mission: string | null; pickup?: 'loading' | 'housekeeping' };
   robot: null | { sequence: number; time: number; pose: [number, number, number]; lid: number; robotId: string; ageMs: number };
 };

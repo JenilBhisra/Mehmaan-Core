@@ -342,7 +342,10 @@ test('synthetic ROS bridge runs mixed tasks sequentially with pickup, role and c
       .toContainEqual(expect.objectContaining({ id, status: 'Awaiting collection' }));
     const collection = { type: 'CONFIRM_HANDOVER', id, missionId };
     expect(await manual(outsider, collection)).toBe(false);
-    expect(await manual(visitor, collection)).toBe(true);
+    expect(await manual(loader === fnb ? hk : fnb, collection)).toBe(false);
+    const [first, second] = department === 'fnb' ? [loader, visitor] : [visitor, loader];
+    expect(await manual(first, collection)).toBe(true);
+    expect(await manual(second, collection)).toBe(false);
     expect((await tick(atRoom)).command).toBe('collect');
     await tick({ ...atRoom, phase: 'RETURNING_TO_DOCK', step: 'navigating', handoff: false,
       facts: { load_confirmed: true, collection_confirmed: true } });

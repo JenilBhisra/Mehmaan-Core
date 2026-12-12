@@ -27,6 +27,19 @@ export default function Simulation({initial,selected,embedded=false,viewButtons,
   const [lidar,setLidar]=useState(initialMode==='lidar' || initial.lidarAllowed);
   const [camera,setCamera]=useState<CameraMode>(initialMode==='follow' && initial.robot && initial.link==='ready' ? 'follow' : home);
   const host=useRef<HTMLDivElement>(null), engine=useRef<ReturnType<typeof import('../phase4b/live-viewer').createViewer>|null>(null);
+  const frame=useRef<HTMLDivElement>(null);
+  const [fullscreen,setFullscreen]=useState(false);
+  useEffect(()=>{
+    const changed=()=>setFullscreen(!!frame.current && document.fullscreenElement===frame.current);
+    document.addEventListener('fullscreenchange',changed);
+    return ()=>document.removeEventListener('fullscreenchange',changed);
+  },[]);
+  async function toggleFullscreen(){
+    try {
+      if(document.fullscreenElement===frame.current) await document.exitFullscreen();
+      else await frame.current?.requestFullscreen();
+    } catch { setMessage('Fullscreen is unavailable in this browser.'); }
+  }
   const current=useRef(initial);
   const desiredCamera=useRef(camera);
   const [floor,setFloor]=useState<RobotId>(initial.floorRobot ?? 'robot_1');
@@ -82,10 +95,10 @@ export default function Simulation({initial,selected,embedded=false,viewButtons,
   const destination = data.destination;
   const live=data.link==='ready';
   const status=live?'Connected':data.link==='busy'?'Robot reserved':data.link==='offline'?'Bridge offline':'Awaiting sensors';
-  const action=data.inspection?'RECOVER_ORDER':staff && data.canLoad && stage==='load'?'CONFIRM_LOAD':!staff && stage==='collection'?'CONFIRM_HANDOVER':null;
+  const action=data.inspection?'RECOVER_ORDER':staff && data.canLoad && stage==='load'?'CONFIRM_LOAD':(data.canCollect ?? !staff) && stage==='collection'?'CONFIRM_HANDOVER':null;
   async function confirm(){
     if(!action||!order?.mission||!live||(!data.robot && action!=='RECOVER_ORDER'))return;
-    if(action==='RECOVER_ORDER' && !window.confirm(data.inspection==='collected' ? 'The guest confirmed collection. Have you inspected the docked bin and verified handoff?' : 'Confirm that the guest did not collect this order and that all items are accounted for at the dock. Return it to its floor queue?'))return;
+    if(action==='RECOVER_ORDER' && !window.confirm(data.inspection==='collected' ? 'Collection was confirmed. Have you inspected the docked bin and verified handoff?' : 'Confirm that the guest did not collect this order and that all items are accounted for at the dock. Return it to its floor queue?'))return;
     setSending(true);setMessage('');
     try{
       const r=await fetch('/api/pal',{method:'POST',headers:{'Content-Type':'application/json','X-Mehmaan-Actor':initial.actor},
@@ -104,19 +117,29 @@ export default function Simulation({initial,selected,embedded=false,viewButtons,
         <small>{robot ? robot.label+' · '+robot.pending.length+' pending' : 'Awaiting update'}</small>
       </button>;})}
     </nav>}
-    <section className={styles.stage+' '+hotelStyles.stage} aria-label="Live hotel view">
-      <div className={styles.canvas+' '+hotelStyles.canvas} ref={host}/>
-      {fallback && <div className={styles.fallback}>3D view unavailable · Live delivery status below</div>}
-      {(!fallback || viewButtons) && <div className={styles.camera} role="group" aria-label="Camera mode">
-        {viewButtons}
-        {!fallback && <>
-        {data.lidarAllowed && <button aria-pressed={lidar} onClick={()=>setLidar(!lidar)}>LiDAR view</button>}
-        <button aria-pressed={camera===home} onClick={()=>setMode(home)}>{staff?'Overview':'Room view'}</button>
-        <button aria-pressed={camera==='follow'} disabled={!data.robot||!live} onClick={()=>setMode('follow')}>Follow robot</button>
-        <button aria-pressed={camera==='onboard'} disabled={!data.robot||!live} onClick={()=>setMode('onboard')}>Robot POV</button></>}</div>}
-      {(staff || camera==='follow') && <span className={styles.caption}>{camera==='follow'?'Robot '+(data.floorRobot ?? 'robot_1').slice(-1):destination ? 'Room ' + destination : floorNames[data.floorRobot ?? 'robot_1']+' gallery'}</span>}
-      {staff && lidar && <LidarView lidar={live ? data.lidar : undefined} recovery={live ? station?.active?.reason : undefined} />}
-    </section>
+    <div ref={frame} className={styles.liveFrame}>
+      <section className={styles.stage+' '+hotelStyles.stage} aria-label="Live hotel view">
+        <div className={styles.canvas+' '+hotelStyles.canvas} ref={host}/>
+        {fallback && <div className={styles.fallback}>3D view unavailable · Live delivery status below</div>}
+        <div className={styles.camera} role="group" aria-label="Camera mode">
+          <button type="button" aria-pressed={fullscreen} onClick={()=>void toggleFullscreen()}>{fullscreen?'Exit fullscreen':'Fullscreen'}</button>
+          {viewButtons}
+          {!fallback && <>
+          {data.lidarAllowed && <button aria-pressed={lidar} onClick={()=>setLidar(!lidar)}>LiDAR view</button>}
+          <button aria-pressed={camera===home} onClick={()=>setMode(home)}>{staff?'Overview':'Room view'}</button>
+          <button aria-pressed={camera==='follow'} disabled={!data.robot||!live} onClick={()=>setMode('follow')}>Follow robot</button>
+          <button aria-pressed={camera==='onboard'} disabled={!data.robot||!live} onClick={()=>setMode('onboard')}>Robot POV</button></>}</div>
+        {(staff || camera==='follow') && <span className={styles.caption}>{camera==='follow'?'Robot '+(data.floorRobot ?? 'robot_1').slice(-1):destination ? 'Room ' + destination : floorNames[data.floorRobot ?? 'robot_1']+' gallery'}</span>}
+        {staff && lidar && <LidarView lidar={live ? data.lidar : undefined} recovery={live ? station?.active?.reason : undefined} />}
+      </section>
+      <section className={styles.ticket} aria-label="Delivery status"><div className={styles.block}><span className={styles.kicker}>Delivery status</span>
+        <h2>{title}</h2><p>{live?(data.corridorWait ? 'Waiting for the corridor to clear.' : stage==='outbound' && order ? 'The delivery robot is travelling to Room ' + order.room + '.' : detail):data.link==='offline'?'Live telemetry is stale or missing. Waiting for a verified pose.':data.link==='busy'?'The delivery robot is reserved.': 'Waiting for verified telemetry to resume.'}</p></div>
+        {live && !data.robot && <p>No verified robot pose available.</p>}
+        {order && <div className={styles.order}><strong>Room {order.room} · {order.items}</strong><small>Order {order.id}
+          {order.pickup && data.floorRobot && ` · ${order.pickup === 'housekeeping' ? 'HK' : 'FB'}-${data.floorRobot.slice(-1)}`}</small></div>}
+        {action && <button className={styles.action} disabled={!live||(!data.robot && action!=='RECOVER_ORDER')||sending} onClick={()=>void confirm()}>{action==='RECOVER_ORDER'?(data.inspection==='collected'?'Verify collected delivery':'Inspect and requeue'):action==='CONFIRM_LOAD'?'Confirm bin loaded':'Confirm items collected'}</button>}
+      </section>{message&&<p role="status">{message}</p>}
+    </div>
     {station && <section className={styles.queue} aria-label="Floor dispatch queue">
       <header><strong>{floorNames[data.floorRobot!]} dispatch</strong><span>{station.battery == null ? 'Battery unavailable' : Math.round(station.battery)+'% charge'}</span></header>
       {live && <p className={styles.activity} aria-label="Hotel activity">
@@ -129,12 +152,5 @@ export default function Simulation({initial,selected,embedded=false,viewButtons,
         {row.pickup && <span>{row.pickup}</span>}<span>{row.reason}</span>
         {row.readyAt && <small>Ready since {new Date(row.readyAt).toLocaleTimeString()}</small>}<small>#{row.id.slice(-8)}</small></li>)}</ol> : <p>No pending orders</p>}
     </section>}
-    <section className={styles.ticket} aria-label="Delivery status"><div className={styles.block}><span className={styles.kicker}>Delivery status</span>
-      <h2>{title}</h2><p>{live?(data.corridorWait ? 'Waiting for the corridor to clear.' : stage==='outbound' && order ? 'The delivery robot is travelling to Room ' + order.room + '.' : detail):data.link==='offline'?'Live telemetry is stale or missing. Waiting for a verified pose.':data.link==='busy'?'The delivery robot is reserved.': 'Waiting for verified telemetry to resume.'}</p></div>
-      {live && !data.robot && <p>No verified robot pose available.</p>}
-      {order && <div className={styles.order}><strong>Room {order.room} · {order.items}</strong><small>Order {order.id}
-        {order.pickup && data.floorRobot && ` · ${order.pickup === 'housekeeping' ? 'HK' : 'FB'}-${data.floorRobot.slice(-1)}`}</small></div>}
-      {action && <button className={styles.action} disabled={!live||(!data.robot && action!=='RECOVER_ORDER')||sending} onClick={()=>void confirm()}>{action==='RECOVER_ORDER'?(data.inspection==='collected'?'Verify collected delivery':'Inspect and requeue'):staff?'Confirm bin loaded':'Confirm items collected'}</button>}
-    </section>{message&&<p role="status">{message}</p>}
   </section>;
 }

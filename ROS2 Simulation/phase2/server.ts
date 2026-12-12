@@ -166,14 +166,18 @@ export function deliveryAction(state: StoreState, actor: Actor, action: StoreAct
     const s = station(id);
     if (connection(scope, s) !== 'ready' || s.scope !== scope || s.order_id !== order.id || s.mission !== job.mission) return state;
     const isLoad = action.type === 'CONFIRM_LOAD';
-    if (isLoad ? !operator || order.fulfillmentIssue : actor.role !== 'guest' || actor.room !== order.room || !belongsToStay(state.billing, order, actor.room)) return state;
+    if (isLoad && (!operator || order.fulfillmentIssue)) return state;
+    if (!isLoad) {
+      const guest = actor.role === 'guest' && actor.room === order.room && belongsToStay(state.billing, order, actor.room);
+      if (job.requestedCollection || !(guest || (actor.role === 'worker' && operator))) return state;
+    }
     const snap = read(s);
     if (job.stage !== (isLoad ? 'load' : 'collection') || !snap?.handoff ||
         snap.boot !== job.boot || snap.mission !== job.mission || reportedDestination(snap) !== order.room ||
         (job.pickup && snap.pickup !== job.pickup) ||
         snap.phase !== (isLoad ? 'WAITING_FOR_LOAD' : 'WAITING_FOR_COLLECTION')) return state;
     const ros: Delivery = isLoad ? { ...job, requestedLoad: actor.role === 'worker' ? actor.workerId : actor.id, stage: 'departing' } :
-      { ...job, requestedCollection: actor.id, collectedAt: Date.now(), stage: 'securing' };
+      { ...job, requestedCollection: actor.role === 'worker' ? actor.workerId : actor.id, collectedAt: Date.now(), stage: 'securing' };
     return { ...state, orders: state.orders.map(o => o.id === order.id ? { ...o, ros } : o) };
   }
   if (action.type === 'RECOVER_ORDER' && order && job && id && operator &&
@@ -234,7 +238,7 @@ function reconcile(doc: RecordState, s: Station, snap: Sample, robotId: RobotId)
         }
       }
     }
-    reason = job.requestedCollection ? 'Controller restarted after guest confirmation. Inspect the docked bin to reconcile delivery.' :
+    reason = job.requestedCollection ? 'Controller restarted after collection confirmation. Inspect the docked bin to reconcile delivery.' :
       'Controller restarted. Inspect the undelivered items at the dock before requeueing.';
   }
   else if (snap.mission !== job.mission) {

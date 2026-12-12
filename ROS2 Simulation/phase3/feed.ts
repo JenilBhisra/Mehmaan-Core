@@ -29,7 +29,7 @@ export async function snapshot(role: string, selected: string | null, requestedR
         actor.role === 'staff' || (actor.room === o.room && belongsToStay(doc.state.billing, o, actor.room))));
     const orders = visible.filter(o=>o.phase!=='CANCELLED' && !o.serviceParent);
     const selectedOrder = selected ? visible.find(o => o.id === selected) : undefined;
-    if (selected && !selectedOrder && actor.role === 'guest') return null;
+    if (selected && !selectedOrder) return null;
     const selectedTask = selectedOrder?.serviceParent ? orders.find(o => o.serviceTask?.parentId === selectedOrder.id && o.assignment) ??
       orders.find(o => o.serviceTask?.parentId === selectedOrder.id) : selectedOrder;
     const personal = selectedTask ?? orders.find(o => o.assignment) ?? orders.at(-1);
@@ -37,13 +37,12 @@ export async function snapshot(role: string, selected: string | null, requestedR
       robotForRoom(selectedOrder?.room) ?? (actor.role === 'staff' ? robots.find(r => r === requestedRobot) : undefined) ??
       robotForRoom(personal?.room) ?? robots[0];
     const floorOrders = orders.filter(o => robotForRoom(o.room) === id);
-    const order = selectedTask ?? floorOrders.find(o => o.assignment) ?? floorOrders.findLast(o => !o.ros) ?? floorOrders.at(-1);
-    const standalone = hotel && (actor.role === 'staff' || !doc.state.serviceEnabled && actor.role === 'worker') ? unreservedRobot(true, id) : null;
-    const trackedOrder = hotel && actor.role === 'staff' ? floorOrders.find(o => o.assignment && o.ros) : order;
-    const missionPose = trackedOrder ? scopedPose(scope, trackedOrder) : null;
+    const order = selected ? selectedTask : floorOrders.find(o => o.assignment) ?? floorOrders.findLast(o => !o.ros) ?? floorOrders.at(-1);
+    const standalone = !selected && hotel && (actor.role === 'staff' || !doc.state.serviceEnabled && actor.role === 'worker') ? unreservedRobot(true, id) : null;
+    const missionPose = order ? scopedPose(scope, order) : null;
     const link = standalone ? 'ready' : robotConnection(scope, id);
     const destination = actor.role === 'guest' ? actor.room :
-      standalone ? standalone.destination : trackedOrder?.assignment ? trackedOrder.room : undefined;
+      standalone ? standalone.destination : order?.ros ? order.room : undefined;
     const diagnostics = actor.role === 'staff' || missionPose ? staffLidar(scope, id) : undefined;
     const fleetById=hotel && actor.role === 'staff' ? projectHotelFleet(doc).fleet : [];
     const kitchen=actor.role==='staff' && orders.some(o=>o.claimedBy && !o.fulfillmentIssue &&
@@ -62,7 +61,7 @@ export async function snapshot(role: string, selected: string | null, requestedR
       else if(stage==='departing')status='Loading tray';
       else if(stage==='load')status='Ready to load';
       else if(reason && !['Queued','Needs Worker claim'].includes(reason))status=reason;
-      else if(o.claimedBy && !stage && trackedOrder?.assignment)status='Waiting for robot';
+      else if(o.claimedBy && !stage && order?.assignment)status='Waiting for robot';
       else if(o.claimedBy || stage)status='Preparing';
       return {id:o.id,room:o.room,items:displayOrderItems(o),created:Date.parse(o.createdAt),arrived:o.ros?.arrivedAt,status,collected:o.ros?.collectedAt};
     });
@@ -72,7 +71,9 @@ export async function snapshot(role: string, selected: string | null, requestedR
     }) : undefined,
       inspection: actor.role === 'worker' && order && inspectionAvailable(scope,order) ?
         (order.ros?.requestedCollection ? 'collected' : 'undelivered') : undefined, floorRobot: id, lidarAllowed: actor.role === 'staff', lidar: actor.role === 'staff' ? diagnostics : undefined,
-      corridorWait: !!missionPose && diagnostics?.behavior === 'Waiting for the corridor to clear', actor: actor.id, role, link, destination, standalone: standalone ? (standalone.docked ? 'docked' : 'running') : undefined, canLoad: (!hotel || actor.role === 'worker') && !order?.fulfillmentIssue, order: order ? { id: order.id, room: order.room, items: displayOrderItems(order),
+      corridorWait: !!missionPose && diagnostics?.behavior === 'Waiting for the corridor to clear', actor: actor.id, role, link, destination, standalone: standalone ? (standalone.docked ? 'docked' : 'running') : undefined,
+      canCollect: actor.role === 'guest' || (actor.role === 'worker' && order?.claimedBy === actor.workerId),
+      canLoad: (!hotel || actor.role === 'worker') && !order?.fulfillmentIssue, order: order ? { id: order.id, room: order.room, items: displayOrderItems(order),
       stage: order.ros?.stage ?? 'queued', mission: order.ros?.mission ?? null, pickup: order.ros?.pickup } : null,
       robot: standalone?.robot ?? missionPose };
   }, false);

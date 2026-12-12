@@ -28,10 +28,12 @@ The launcher starts Next.js and three sets of headless Gazebo, Nav2, mission con
 
 Open the hotel on loopback at port 3000. Set `PORT` to change the web and bridge port together. The launcher uses SQLite at `.mehmaan/pal.sqlite` by default, or the file specified by `PAL_DB_PATH`. Leave `PAL_DATABASE_URL` empty for this launch. It uses the configured Reception and Worker credentials, or generates private passwords in `${XDG_CONFIG_HOME:-$HOME/.config}/mehmaan-local/` when the corresponding settings are blank. The files are `reception-password.txt` and `worker-password.txt`. The fallback Worker username is `worker`. [Open the local hotel](http://127.0.0.1:3000/login)
 
+From a separate Windows machine, forward local port 3000 to the Linux launcher’s loopback port 3000 using your remote-development connection, then open [the sign-in page](http://127.0.0.1:3000/login).
+
 1. As **Reception**, use **Rooms** to check a guest into a supported room and issue a one-time code or QR. Use a separate browser profile for each role when testing on one machine. Reception can see the destination, claim status, and dispatch blocker under **Orders**.
 2. As the **Guest** in that room, place an order and choose how to pay. Open **My Fleet** or **Simulation** to follow it.
 3. As a **Worker**, claim the order in **Request Queue**. Eligible food and amenity orders go automatically to the robot for that room. If it is busy, the order waits for verified docking. Open the room simulation in **Prepare & Load**. Once the robot has stopped and opened its bin, choose **Confirm bin loaded**.
-4. At the door, the checked-in guest chooses **Confirm items collected**. The delivery completes after Nav2 returns the robot to its dock. Reception can watch from **Simulation**.
+4. At the door, the checked-in guest or the Worker who claimed the order chooses **Confirm items collected**. The first confirmation records the handoff. **Fullscreen** keeps the live view and its handoff button together. The delivery completes after Nav2 returns the robot to its dock. Reception can watch from **Simulation**.
 
 In Reception → Fleet → Live simulation, select a robot to see its floor, measured pose, delivery progress and LiDAR. A guest follows their assigned mission in My Fleet. The Worker sees their own claimed orders.
 
