@@ -2,11 +2,7 @@ import json
 from time import perf_counter
 from uuid import uuid4
 
-import joblib
-import numpy
-import scipy
 from psycopg.types.json import Jsonb
-from sklearn import __version__
 from threadpoolctl import threadpool_limits
 
 from ..database import scoped
@@ -14,7 +10,7 @@ from ..memory.lifecycle import lock_subject, require_open
 from .datasets import CATALOG, FEATURES, SCENARIOS
 from .models import ALGORITHMS, BASELINES, baseline
 from .queue import emit, lock_scope
-from .storage import dataset_path, load_model, verified_bytes
+from .storage import dataset_path, dependencies, load_model, verified_bytes
 
 
 def read_dataset(db, dataset_id):
@@ -53,8 +49,7 @@ def register(db, scope, job, dataset_id, result):
           evaluation_metrics,status)
         VALUES(%s,%s,%s,%s,%s,%s,%s,%s,'joblib',%s,%s,%s,1,%s,%s)
     """, (model, version, *scope, task, ALGORITHMS[task], f"local:///{task}/{model}/v{version}/artifact.bin", checksum,
-          Jsonb({"scikit_learn": __version__, "numpy": numpy.__version__, "scipy": scipy.__version__,
-                 "joblib": joblib.__version__, "bytes": size, "features": list(FEATURES[task]), "schema": 1}),
+          Jsonb({**dependencies(), "bytes": size, "features": list(FEATURES[task])}),
           run, dataset_id, Jsonb(report), "candidate" if report["passed"] else "rejected"))
     db.execute("UPDATE mehmaan_core.brain_training_runs SET candidate_model_id=%s,candidate_model_version=%s WHERE run_id=%s",
                (model, version, run))
@@ -175,7 +170,7 @@ def predict(pool, scope, task, values, vaani=False, subject=None):
     if not row:
         return fallback()
     try:
-        bundle = load_model(row)
+        bundle = load_model(row, inference=True)
     except (OSError, ValueError):
         if not row["previous_model_id"]:
             return fallback()
@@ -184,7 +179,7 @@ def predict(pool, scope, task, values, vaani=False, subject=None):
                 previous = model_row(db, row["previous_model_id"], row["previous_model_version"])
             if previous["status"] != "retired" or previous["model_task"] != task or not previous["evaluation_metrics"].get("passed"):
                 return fallback()
-            bundle = load_model(previous)
+            bundle = load_model(previous, inference=True)
         except (OSError, ValueError):
             return fallback()
         row = previous

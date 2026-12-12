@@ -1,4 +1,5 @@
 import logging
+import os
 import signal
 from time import monotonic
 from threading import Event
@@ -180,6 +181,7 @@ def run():
     worker = new_worker()
     cursor = ("", "")
     outcome_tick = 0
+    idle_delay = 3 if os.getenv("MEHMAAN_CORE_HOSTED") == "true" else 1
     with create_pool(Settings.load()) as pool:
         while not stop.is_set():
             try:
@@ -206,7 +208,7 @@ def run():
             except Exception as error:
                 LOG.warning("training_worker_wait class=%s", type(error).__name__)
                 stop.wait(5)
-            stop.wait(1)
+            stop.wait(idle_delay)
 
 
 if __name__ == "__main__":

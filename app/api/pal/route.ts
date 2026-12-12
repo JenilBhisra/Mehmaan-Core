@@ -188,7 +188,7 @@ export async function POST(request: Request) {
       const input = z.object({ item: z.string().regex(/^[a-z0-9_-]{1,64}$/u), day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
         reconciled: z.literal(true) }).safeParse(payload);
       if (!input.success) return json({ error: 'Select a completed and reconciled inventory day.' }, 400);
-      if (!verifiedCoreDatabase(process.env.PAL_DATABASE_URL ?? '')) return json({ error: 'CORE development storage is unavailable.' }, 503);
+      if (!verifiedCoreDatabase(process.env.PAL_DATABASE_URL ?? '')) return json({ error: 'CORE storage is unavailable.' }, 503);
       try {
         return await withDatabase(doc => {
           const actor = sessionForRequest(doc, key, request)?.actor;

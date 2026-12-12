@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { applicationDatabase, coreConfiguration, verifyDevelopmentTarget } from '../lib/database-config';
+import { coreServiceOrigin, verifiedCoreDatabase } from '../lib/intelligence/config';
 import { localArtifactStore } from './artifact-store.mts';
 
 const host = 'ep-example-123.region.aws.neon.tech';
@@ -34,6 +35,25 @@ it('requires the exact verified development endpoint and rejects target override
   expect(() => verifyDevelopmentTarget({
     ...connections, PAL_DATABASE_DIRECT_URL: connections.PAL_DATABASE_DIRECT_URL + '?host=another.example',
   }, host)).toThrow('overrides');
+});
+
+it('requires explicit hosted CORE, Northflank HTTPS and the pinned Neon pooler for Vercel', () => {
+  const env = {
+    VERCEL: '1', VERCEL_ENV: 'production', MEHMAAN_CORE_ENABLED: 'true', MEHMAAN_CORE_HOSTED: 'true',
+    MEHMAAN_CORE_SERVICE_TOKEN: 'x'.repeat(43), MEHMAAN_CORE_SERVICE_URL: 'https://core.example.code.run',
+    MEHMAAN_CORE_NEON_HOST: host, MEHMAAN_CORE_NEON_DATABASE: 'neondb',
+  };
+  const pooled = connections.PAL_DATABASE_URL.replace('//user:', '//mehmaan_pal_fixture:') + '?sslmode=verify-full';
+  expect(verifiedCoreDatabase(pooled, env)).toBe(true);
+  expect(verifiedCoreDatabase(pooled, { ...env, MEHMAAN_CORE_HOSTED: 'false' })).toBe(false);
+  expect(verifiedCoreDatabase(pooled + '&host=outside.example', env)).toBe(false);
+  expect(verifiedCoreDatabase(pooled.replace('?sslmode=verify-full', ''), env)).toBe(false);
+  expect(verifiedCoreDatabase(pooled.replace('mehmaan_pal_fixture', 'owner'), env)).toBe(false);
+  expect(verifiedCoreDatabase(connections.PAL_DATABASE_DIRECT_URL + '?sslmode=verify-full', env)).toBe(false);
+  for (const endpoint of ['http://core.example.code.run', 'https://127.0.0.1:8051',
+    'https://core.example.code.run/redirect', 'https://code.run.other.example']) {
+    expect(coreServiceOrigin({ ...env, MEHMAAN_CORE_SERVICE_URL: endpoint })).toBeUndefined();
+  }
 });
 
 it('stores an immutable local artifact version and verifies its checksum', async () => {

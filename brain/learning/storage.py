@@ -1,15 +1,16 @@
 from hashlib import sha256
 from hmac import compare_digest, digest
+from functools import lru_cache
+from importlib.metadata import version as installed_version
 from io import BytesIO
 import os
 from pathlib import Path
 import tempfile
+from threading import Lock
 from uuid import UUID
 
-import joblib
-import numpy
-import scipy
 from .datasets import TASKS
+from . import object_store
 
 
 def dataset_path(dataset):
@@ -61,6 +62,12 @@ def shared_path(root, key):
 
 
 def publish(path, data):
+    if os.getenv("MEHMAAN_ARTIFACT_S3_BUCKET"):
+        if os.getenv("MEHMAAN_ARTIFACT_SHARED_WRITER") != "1":
+            raise ValueError("Shared artifact publication requires a writer")
+        key = shared_key(path)
+        object_store.publish(key, signature(key, data) + data)
+        return sha256(data).hexdigest()
     shared = os.getenv("MEHMAAN_ARTIFACT_SHARED_ROOT")
     if shared:
         if os.getenv("MEHMAAN_ARTIFACT_SHARED_WRITER") != "1":
@@ -71,12 +78,17 @@ def publish(path, data):
 
 
 def encoded_model(bundle):
+    import joblib
+
     stream = BytesIO()
     joblib.dump(bundle, stream, compress=3)
     return stream.getvalue()
 
 
 def verified_bytes(path, checksum):
+    if os.getenv("MEHMAAN_ARTIFACT_S3_BUCKET"):
+        key = shared_key(path)
+        return verify_envelope(key, object_store.read(key), checksum)
     shared = os.getenv("MEHMAAN_ARTIFACT_SHARED_ROOT")
     if shared:
         key = shared_key(path)
@@ -109,17 +121,40 @@ def verify_envelope(key, envelope, checksum):
     return value
 
 
-def load_model(row):
-    from sklearn import __version__
-    versions = {"scikit_learn": __version__, "numpy": numpy.__version__, "scipy": scipy.__version__,
-                "joblib": joblib.__version__, "schema": 1}
-    if row["serializer"] != "joblib" or any(row["dependency_metadata"].get(key) != value for key, value in versions.items()):
-        raise ValueError("Incompatible artifact dependencies")
+def dependencies():
+    return {"scikit_learn": installed_version("scikit-learn"), "numpy": installed_version("numpy"),
+            "scipy": installed_version("scipy"), "joblib": installed_version("joblib"), "schema": 1}
+
+
+def model_file(row):
     root = Path(os.getenv("MEHMAAN_ARTIFACT_ROOT", "brain/artifacts")).resolve()
     path = model_path(row["model_task"], row["model_id"], row["version"]).resolve()
     if not path.is_relative_to(root):
         raise ValueError("Artifact escapes the configured root")
-    bundle = joblib.load(BytesIO(verified_bytes(path, row["artifact_checksum"])))
-    if bundle.get("task") != row["model_task"] or bundle.get("schema") != versions["schema"]:
+    return path
+
+
+def decode_model(path, checksum, task):
+    import joblib
+
+    bundle = joblib.load(BytesIO(verified_bytes(path, checksum)))
+    if bundle.get("task") != task or bundle.get("schema") != 1:
         raise ValueError("Artifact does not match the registered feature contract")
     return bundle
+
+
+cached_model = lru_cache(maxsize=2)(decode_model)
+model_load_lock = Lock()
+
+
+def load_model(row, *, inference=False):
+    if row["serializer"] != "joblib" or any(
+        row["dependency_metadata"].get(key) != value for key, value in dependencies().items()
+    ):
+        raise ValueError("Incompatible artifact dependencies")
+    path = model_file(row)
+    if os.getenv("MEHMAAN_ARTIFACT_S3_BUCKET"):
+        with model_load_lock:
+            loader = cached_model if inference else decode_model
+            return loader(path, row["artifact_checksum"], row["model_task"])
+    return decode_model(path, row["artifact_checksum"], row["model_task"])

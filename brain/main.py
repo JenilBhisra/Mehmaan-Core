@@ -36,6 +36,22 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 
+@app.get("/healthz")
+def liveness():
+    return {"ok": True}
+
+
+@app.get("/readyz")
+def readiness(request: Request):
+    try:
+        with scoped(request.app.state.pool, "hotel", "hotel") as db:
+            db.execute("SELECT 1 FROM mehmaan_core.brain_simulation_runs LIMIT 0")
+            db.execute("SELECT 1 FROM mehmaan_core.worker_scopes LIMIT 0")
+    except (Error, PoolTimeout):
+        return JSONResponse({"ok": False}, status_code=503)
+    return {"ok": True}
+
+
 @app.exception_handler(Error)
 @app.exception_handler(PoolTimeout)
 async def database_unavailable(_request, error):

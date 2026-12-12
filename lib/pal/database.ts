@@ -125,7 +125,8 @@ export async function closeDatabase() {
 function postgresPool(connection: string) {
   if (remote?.connection === connection) return remote;
   const previous = remote?.pool;
-  const pool = new Pool({ connectionString: connection, max: 4, connectionTimeoutMillis: 5000 });
+  const pool = new Pool({ connectionString: connection, max: 4, connectionTimeoutMillis: 5000,
+    enableChannelBinding: process.env.MEHMAAN_CORE_HOSTED === 'true' });
   pool.on('error', () => console.error('PAL PostgreSQL lost an idle connection.'));
   const initialized = (async () => {
     const client = await pool.connect();
@@ -193,15 +194,27 @@ async function postgres<T>(connection: string, work: Work<T>, write: boolean) {
     const result = await client.query(query + (write ? ' FOR UPDATE' : ''), [key]);
     const row = result.rows[0];
     const doc: RecordState = row ? JSON.parse(row.payload) : initial();
+    const hostedCore = process.env.MEHMAAN_CORE_HOSTED === 'true';
     const observing = write && row && (scope || hotelAccess()) && coreEnabled();
-    if (observing && !verifiedCoreDatabase(connection)) throw new Error('CORE development database does not match.');
-    const observation = observing ? snapshotPal(doc) : undefined;
+    const verified = observing && verifiedCoreDatabase(connection);
+    if (observing && !verified && !hostedCore) throw new Error('CORE development database does not match.');
+    const observation = verified ? snapshotPal(doc) : undefined;
     const priorHotel = write && row && !scope && hotelAccess() && !observation ? doc.state : undefined;
     const returned = transact(doc, work, write);
     if (write && row) {
       await client.query(scope ? 'UPDATE mehmaan_demo SET payload=$1 WHERE id=$2' : 'UPDATE mehmaan_pal_state SET payload=$1 WHERE id=$2',
         [JSON.stringify(doc), key]);
-      if (observation) await appendCommittedEvents(client, observation, doc, scope?.key);
+      if (observation && hostedCore) {
+        await client.query('SAVEPOINT core_observation');
+        try {
+          await appendCommittedEvents(client, observation, doc, scope?.key);
+        } catch {
+          await client.query('ROLLBACK TO SAVEPOINT core_observation');
+          if (!scope) await appendRequiredClosures(client, observation.state, doc.state, randomUUID());
+          console.warn('CORE observation failed.');
+        }
+        await client.query('RELEASE SAVEPOINT core_observation');
+      } else if (observation) await appendCommittedEvents(client, observation, doc, scope?.key);
       else if (priorHotel) await appendRequiredClosures(client, priorHotel, doc.state, randomUUID());
     }
     await client.query('COMMIT');
