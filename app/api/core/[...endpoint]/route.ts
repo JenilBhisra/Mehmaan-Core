@@ -1,4 +1,6 @@
+import { readFile } from 'node:fs/promises';
 import { authorizeDashboard } from '../../../../lib/intelligence/auth';
+import { judgeRehearsal } from '../../../../lib/intelligence/config';
 import { coreService } from '../../../../lib/intelligence/client';
 import { activityStream } from '../../../../lib/intelligence/stream';
 import { memoryHttp } from '../../../../lib/intelligence/memory/http';
@@ -16,9 +18,29 @@ export async function GET(request: Request, { params }: { params: Promise<{ endp
     if (auth.status !== 200) return Response.json({ error: 'CORE unavailable for this session.' }, { status: auth.status, headers });
     if (path === 'operations/models' && auth.scope.kind !== 'hotel') return Response.json({ error: 'Hotel scope required.' }, { status: 403, headers });
     if (path === 'activity/stream') return activityStream(request, auth.scope);
+    if (path === 'rehearsal') {
+      if (!judgeRehearsal()) return Response.json({ error: 'Judge profile required.' }, { status: 404, headers });
+      try {
+        const { startedAt, verifiedAt, history, operations, scenarios, snapshot, backtest } = JSON.parse(await readFile('.mehmaan/judge/results.json', 'utf8'));
+        return Response.json({ startedAt, verifiedAt, days: history?.days, activeStays: operations?.activeStays,
+          completedStays: operations?.completedStays, housekeepingQueue: operations?.pendingCleaning,
+          scenarios: scenarios?.length, orders: snapshot?.orders, requests: snapshot?.requests,
+          trace: snapshot?.trace?.[0]?.correlation_id,
+          ...(backtest && { backtest: { count: backtest.count, mae: backtest.mae, baselineMae: backtest.baselineMae } }) }, { headers });
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return Response.json({}, { headers });
+        throw error;
+      }
+    }
     if (!Object.hasOwn(routes, path)) return Response.json({ error: 'Route unavailable.' }, { status: 404, headers });
     const query = new URL(request.url).searchParams;
     const selected = new URLSearchParams();
+    const window = query.get('window');
+    if ((path === 'overview' || path === 'summary') && window) {
+      if (!['hour', 'day', 'week', 'month', 'all'].includes(window))
+        return Response.json({ error: 'Unknown activity window.' }, { status: 400, headers });
+      selected.set('window', window);
+    }
     if (path === 'activity' && /^\d{1,18}$/.test(query.get('after') || '')) selected.set('after', query.get('after')!);
     if (path === 'experiences' && /^[0-9a-f-]{36}$/i.test(query.get('id') || '')) selected.set('id', query.get('id')!);
     if (path === 'simulations' && query.has('id')) {
@@ -29,7 +51,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ endp
     }
     const response = await coreService('/' + routes[path as keyof typeof routes] + '?' + selected, auth.scope, request.signal);
     if (!response.ok) return Response.json({ error: 'CORE query unavailable.' }, { status: response.status === 404 ? 404 : 503, headers });
-    return Response.json(await response.json(), { headers });
+    const data = await response.json();
+    if (path === 'health' || path === 'overview') {
+      const health = path === 'health' ? data : data.health;
+      health.scope = judgeRehearsal() ? 'judge' : auth.scope.kind;
+      health.checkedAt = new Date().toISOString();
+    }
+    return Response.json(data, { headers });
   } catch {
     return Response.json({ error: 'CORE service unavailable.' }, { status: 503, headers });
   }

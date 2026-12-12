@@ -2,7 +2,10 @@ import * as T from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 export function mountHotel(host: HTMLDivElement, choose: (room: number) => void, selectStage: (stage: number) => void) {
-  const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' });
+  if (!context) throw Error('WebGL 2 unavailable');
+  const renderer = new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   host.append(renderer.domElement);
   const scene = new T.Scene();

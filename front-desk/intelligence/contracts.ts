@@ -22,6 +22,7 @@ export function eventModules(event: Activity): Module[] {
   return related;
 }
 export type Health = { service: string; database: string; worker: string; lastHeartbeat: string | null;
+  scope?: 'judge' | 'hotel' | 'demo'; checkedAt?: string;
   queue?: { pending: number; processing: number; failed: number }; training?: number; paused?: boolean | null };
 export function coreStatus(health: Health) {
   if (health.worker === 'stale' || health.queue?.failed) return 'Degraded';

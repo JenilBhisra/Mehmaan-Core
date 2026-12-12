@@ -7,6 +7,8 @@
     "dev": "next dev --webpack --hostname localhost --port 3000",
     "dev:all": "node tooling/start-core-dev.mjs",
     "dev:core": "node tooling/start-core-dev.mjs",
+    "judge:serve": "node tooling/judge-profile.mjs --serve",
+    "judge:prepare": "node tooling/judge-rehearsal.mjs",
     "build": "next build --webpack",
     "start": "next start",
     "test:pal": "vitest run lib/pal/pal.test.ts lib/pal/guest-mail.test.ts front-desk/manual-recognition.test.ts",

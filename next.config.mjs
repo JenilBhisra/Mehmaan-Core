@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 
 const mockVideo = process.env.MEHMAAN_MOCK_VIDEO_BUILD === '1';
+const judge = process.env.MEHMAAN_JUDGE_REHEARSAL === '1';
 const logging = {
   incomingRequests: { ignore: [/^\/api\/(?:pal|status)(?:\?|$)/] },
 };
@@ -22,4 +23,7 @@ export default mockVideo ? {
     config.resolve.alias['@daily-co/daily-js$'] = resolve('tooling/mock-daily.mjs');
     return config;
   },
-} : { logging, serverExternalPackages, redirects };
+} : { logging, serverExternalPackages, redirects, ...(judge && {
+  distDir: '.mehmaan/judge-next', typescript: { tsconfigPath: '.mehmaan/judge-tsconfig.json' },
+  experimental: { cpus: 1, webpackMemoryOptimizations: true },
+}) };

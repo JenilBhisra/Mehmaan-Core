@@ -19,7 +19,12 @@ export default function Lineage({ models, selected, select }: {
     const element = host.current;
     if (!element || !models.length) return;
     let renderer: Three.WebGLRenderer;
-    try { renderer = new Three.WebGLRenderer({ antialias: true }); }
+    try {
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('webgl2', { antialias: true });
+      if (!context) throw Error('WebGL 2 unavailable');
+      renderer = new Three.WebGLRenderer({ canvas, context, antialias: true });
+    }
     catch { queueMicrotask(() => setAvailable(false)); return; }
     const canvas = renderer.domElement;
     canvas.setAttribute('aria-hidden', 'true');

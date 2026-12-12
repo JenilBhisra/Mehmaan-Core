@@ -19,18 +19,28 @@ type Report = {
   scheduler_scope: string;
 };
 
-export default function Governance() {
+export default function Governance({ judge = false }: { judge?: boolean }) {
   const { data, error: labError, refresh } = useLab();
   const [report, setReport] = useState<Report>();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const [backtest, setBacktest] = useState<{ count: number; mae: number; baselineMae: number }>();
+  useEffect(() => {
+    if (!judge) return;
+    const controller = new AbortController();
+    void fetch('/api/core/rehearsal', { signal: controller.signal, cache: 'no-store' }).then(async response => {
+      if (response.ok) setBacktest((await response.json()).backtest);
+    }).catch(() => undefined);
+    return () => controller.abort();
+  }, [judge]);
   const read = useCallback(async (signal?: AbortSignal) => {
     try {
       const response = await fetch('/api/core/governance', { signal, cache: 'no-store' });
       if (!response.ok) throw new Error('Governance service is unavailable.');
       setReport(await response.json());
+      setError('');
     } catch (failure) { if (!signal?.aborted) setError((failure as Error).message); }
   }, []);
   useEffect(() => {
@@ -78,6 +88,9 @@ export default function Governance() {
           <p>SKU mix · {report.monitoring.drift.current} current and {report.monitoring.drift.reference} reference predictions.
             {report.monitoring.drift.item_mix_distance === null ? ` At least ${report.monitoring.drift.minimum_per_window} in each 15-day window are needed.` :
               ` Total variation distance ${report.monitoring.drift.item_mix_distance.toFixed(3)}.`}</p></>}
+        {backtest && <details><summary>Synthetic historical backtest</summary>
+          <p>{backtest.count} replayed SKU-days · Model MAE {backtest.mae.toFixed(2)} units · Seven-day allocation mean MAE {backtest.baselineMae.toFixed(2)} units.</p>
+          <p>Saved judge rehearsal · Demand sandbox inference compared with earlier synthetic allocation records.</p></details>}
       </section>
     </div>
     <section className={css.card} aria-label="Model decisions"><h2>Model decisions</h2>

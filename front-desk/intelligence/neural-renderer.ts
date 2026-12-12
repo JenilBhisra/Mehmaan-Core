@@ -7,7 +7,10 @@ const ids = Object.keys(modules) as Module[];
 const initialView = new T.Vector3(.3, .4, 12.3);
 const center = new T.Vector3();
 export function mountNeuralScene(host: HTMLDivElement, select: (id: Module) => void) {
-  const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' });
+  if (!context) throw Error('WebGL 2 unavailable');
+  const renderer = new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   host.append(renderer.domElement);
   const scene = new T.Scene();

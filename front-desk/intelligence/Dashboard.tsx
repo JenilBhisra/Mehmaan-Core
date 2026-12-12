@@ -6,6 +6,8 @@ import { useEffect, useState } from 'react';
 import ActivityPanel from './ActivityPanel';
 import { coreStatus, modules, type Experience, type Health, type Module, type Summary } from './contracts';
 import { readCore, useActivity } from './useActivity';
+import SourceMonitor from './SourceMonitor';
+import JudgeRehearsal from './JudgeRehearsal';
 import voiceEvaluation from '../../lib/agents/evaluation/phase62-summary.json';
 import css from './core.module.css';
 
@@ -29,6 +31,8 @@ const agentStages: Record<string, string> = {
   'turn.response_generated': 'Replies generated', 'action.confirmation_requested': 'Previews',
   'action.committed': 'Turns with committed receipts', 'action.failed': 'Failed actions',
 };
+const windows = { hour: 'Past 60 minutes', day: 'Past 24 hours', week: 'Past 7 days',
+  month: 'Past 30 days', all: 'All recorded activity' };
 
 export default function Dashboard({ section, operations = false, hotel = false }: { section: string; operations?: boolean; hotel?: boolean }) {
   const overview = section === 'overview';
@@ -40,6 +44,7 @@ export default function Dashboard({ section, operations = false, hotel = false }
   const [offline, setOffline] = useState(false);
   const [detail, setDetail] = useState<Experience | null>(null);
   const [statuses, setStatuses] = useState<Record<string, string>>({});
+  const [window, setWindow] = useState<keyof typeof windows>('hour');
   const { events, signal, transport } = useActivity(overview);
   useEffect(() => {
     const controller = new AbortController();
@@ -49,7 +54,7 @@ export default function Dashboard({ section, operations = false, hotel = false }
         if (document.hidden) return;
         if (overview) {
           const data = await readCore<{ health: Health; summary: Summary; experiences: Experience[];
-            statuses: Record<string, string> }>('overview', controller.signal);
+            statuses: Record<string, string> }>('overview?window=' + window, controller.signal);
           if (controller.signal.aborted) return;
           setHealth(data.health);
           setSummary(data.summary);
@@ -66,10 +71,14 @@ export default function Dashboard({ section, operations = false, hotel = false }
     }
     void refresh();
     return () => { controller.abort(); clearTimeout(refreshTimer); };
-  }, [overview]);
+  }, [overview, window]);
   const count = (status: string) => summary?.experiences.filter(item => item.status === status).reduce((n, item) => n + item.count, 0);
   const status = offline ? 'Offline' : health ? coreStatus(health) : 'Connecting';
   const peak = Math.max(1, ...(summary?.timeline.map(entry => entry.count) ?? []));
+  const judge = health?.scope === 'judge';
+  const sourceName = (source: string) => judge && source === 'real' ? 'Rehearsal application activity' : source;
+  const bucketTime = (value: string) => window === 'hour' ? new Date(value).toLocaleTimeString() : new Date(value).toLocaleString();
+  const activityEmpty = offline ? 'Activity source unavailable.' : summary ? 'No scoped events in this time range.' : 'Loading activity…';
   return <div className={css.shell}>
     <header className={css.top}>
       <Link href="/login" className={css.brand}><i /> MEHMAAN <b>CORE</b></Link>
@@ -87,40 +96,52 @@ export default function Dashboard({ section, operations = false, hotel = false }
       </aside>
       <main className={css.main}>
         <div className={css.heading}><div><h1>{operations ? 'Predictive Operations' : current[0]}</h1><p>{operations ? 'Inventory, room readiness and floor workload for Reception.' : current[1]}</p></div>
-          {overview && <span>{offline ? 'Last known data' : 'Current staff scope'}</span>}</div>
+          <span>{offline ? 'Last known data' : judge ? 'Judge rehearsal' : hotel ? 'Hotel scope' : 'Demo scope'}</span></div>
+        {judge && <p className={css.selection}>Synthetic guests and business history · Application events use actual execution times.</p>}
+        <SourceMonitor health={health} offline={offline} hotel={hotel} />
+        {judge && section === 'training' && <JudgeRehearsal />}
         {hotel && (overview || section === 'digital-twin') && <div className={css.selection}>
           <Link href={operations ? '/core/digital-twin' : '/core/digital-twin/operations'}>{operations ? 'Open hotel architecture' : 'Open Predictive Operations →'}</Link>
         </div>}
         {overview && <>
           <div className={css.metrics} aria-label="CORE metrics">
-            {[['Recorded events', summary?.total], ['Validated experiences', count('validated')],
-              ['Pending experiences', count('pending')], ['Active models', summary?.models],
-              ['Operational memories', summary?.operationalMemories]].map(([label, value]) =>
+            {[['Recorded events', summary?.total, 'Committed CORE events'], ['Validated experiences', count('validated'), 'CORE experiences · validated'],
+              ['Pending experiences', count('pending'), 'CORE experiences · pending'], ['Active models', summary?.models, 'Model registry · active'],
+              ['Operational memories', summary?.operationalMemories, 'Unexpired CORE operational memory']].map(([label, value, source]) =>
               <div key={label}><span>{label}</span><strong>{value ?? '—'}</strong>
+                <small>{source}</small>
                 {label === 'Active models' && value === 0 && <small>Awaiting activation</small>}</div>)}
           </div>
+          <details className={css.sourceMonitor}><summary>Overview metric provenance</summary>
+            <p>/api/core/overview counts all-time scoped rows in brain_events, brain_experiences, brain_models and brain_memories. Activity charts use event execution timestamps and the range below. Outbox counts delivery status. Benchmark results come from the historical Phase 6.2 transcript suite.</p>
+            <p>Last successful refresh · {health?.checkedAt ? new Date(health.checkedAt).toLocaleString() : 'Awaiting source'}</p>
+          </details>
           <div className={css.grid}>
             <NeuralScene selected={selected} signals={signal} select={setSelected} />
             <ActivityPanel events={events.map(event => ({ ...event, status: statuses[event.id] ?? event.status }))}
-              selected={selected} select={setSelected} transport={transport} />
+              selected={selected} select={setSelected} transport={transport} judge={judge} />
           </div>
           {selected && <p className={css.selection}>{modules[selected].label} · {modules[selected].status}</p>}
+          <label className={css.range}>Activity window <select value={window} onChange={event => {
+            setWindow(event.target.value as keyof typeof windows);
+            setSummary(null);
+          }}>{Object.entries(windows).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <div className={css.analytics}>
-            <section><h2>Event volume</h2><p>Past 60 minutes</p>
-              <div className={css.timeline} aria-label="Recorded event volume by minute">
+            <section><h2>Event volume</h2><p>{windows[window]} · CORE event records</p>
+              <div className={css.timeline} aria-label="Recorded event volume by time bucket">
                 {summary?.timeline.some(point => point.count) ? summary.timeline.map(point =>
                   <i key={point.minute} style={{ height: point.count ? Math.max(5, point.count / peak * 100) + '%' : '0' }}
-                    title={new Date(point.minute).toLocaleTimeString() + ' · ' + point.count}
-                    aria-label={new Date(point.minute).toLocaleTimeString() + ', ' + point.count + ' events'} />) : <p>No volume recorded.</p>}
+                    title={bucketTime(point.minute) + ' · ' + point.count}
+                    aria-label={bucketTime(point.minute) + ', ' + point.count + ' events'} />) : <p>{activityEmpty}</p>}
               </div>
             </section>
-            <section><h2>Subsystem activity</h2><p>Past 60 minutes</p>
+            <section><h2>Subsystem activity</h2><p>{windows[window]} · CORE event subsystem</p>
               {summary?.subsystems.length ? <ul>{summary.subsystems.map(item =>
-                <li key={item.subsystem}>{modules[item.subsystem]?.label ?? item.subsystem}<b>{item.count}</b></li>)}</ul> : <p>No recent subsystem activity.</p>}
+                <li key={item.subsystem}>{modules[item.subsystem]?.label ?? item.subsystem}<b>{item.count}</b></li>)}</ul> : <p>{activityEmpty}</p>}
             </section>
             <section><h2>Experience composition</h2><p>Recorded outcomes by provenance</p>
               {summary?.experiences.length ? <ul>{summary.experiences.map(item =>
-                <li key={item.source + item.status}>{item.source} · {item.status}<b>{item.count}</b></li>)}</ul> : <p>No experiences collected.</p>}
+                <li key={item.source + item.status}>{sourceName(item.source)} · {item.status}<b>{item.count}</b></li>)}</ul> : <p>{summary ? 'No experiences collected.' : 'Awaiting CORE summary.'}</p>}
             </section>
             <section><h2>Outbox</h2><p>Scoped delivery state</p><ul>{['pending', 'processing', 'delivered', 'failed'].map(state =>
               <li key={state}>{state}<b>{summary ? summary.queue.find(entry => entry.status === state)?.count ?? 0 : '—'}</b></li>)}</ul></section>
@@ -128,10 +149,10 @@ export default function Dashboard({ section, operations = false, hotel = false }
               {summary?.vaani?.length ? <ul>{summary.vaani.map(item => <li key={item.type}>
                 {item.type.replaceAll('.', ' ')}<b>{item.count}</b></li>)}</ul> : <p>No scoped activity recorded.</p>}
             </section>
-            <section><h2>Assistant activity</h2><p>Past 60 minutes</p>
+            <section><h2>Assistant activity</h2><p>{windows[window]} · VAANI, MAYA and Worker event stages</p>
               {summary?.agentActivity?.length ? <ul>{summary.agentActivity.map(({ agent, type, count }) =>
                 <li key={`${agent}:${type}`}>{modules[agent].label} · {agentStages[type] ?? type}<b>{count}</b></li>)}</ul> :
-                <p>No assistant activity recorded in this scope.</p>}
+                <p>{activityEmpty}</p>}
             </section>
             <section><h2>Voice evaluation</h2><p>Phase 6.2 synthetic transcripts</p>
               <ul>
@@ -150,7 +171,7 @@ export default function Dashboard({ section, operations = false, hotel = false }
           <section className={css.experiences}><h2>Validated experience evidence</h2>
             {experiences.filter(item => item.status === 'validated').length ? <ul>{experiences.filter(item => item.status === 'validated')
               .map(item => <li key={item.id}><button onClick={() => setDetail(detail?.id === item.id ? null : item)}>
-                {item.task.replaceAll('_', ' ')} · {item.source}</button></li>)}</ul> : <p>No validated experiences in this scope.</p>}
+                {item.task.replaceAll('_', ' ')} · {sourceName(item.source)}</button></li>)}</ul> : <p>{summary ? 'No validated experiences in recent evidence.' : 'Awaiting scoped evidence.'}</p>}
             {detail && <dl><dt>Source event</dt><dd><code>{detail.evidence}</code></dd><dt>Feature version</dt><dd>{detail.version}</dd>
               <dt>Observed outcome</dt><dd><code>{JSON.stringify(detail.labels)}</code></dd></dl>}
           </section>
@@ -159,7 +180,7 @@ export default function Dashboard({ section, operations = false, hotel = false }
         {section === 'evolution' && <Evolution />}
         {section === 'memory' && <Explorer />}
         {section === 'digital-twin' && (operations && hotel ? <Operations /> : <DigitalTwin />)}
-        {section === 'governance' && <Governance />}
+        {section === 'governance' && <Governance judge={judge} />}
       </main>
     </div>
   </div>;

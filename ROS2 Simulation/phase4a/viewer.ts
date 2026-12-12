@@ -11,7 +11,10 @@ export type View = 'exterior' | 'ground' | 'first' | 'second';
 const sections = Object.fromEntries([['exterior', -1], ...floors.map(floor => [floor.id, floor.index])]) as Record<View, number>;
 
 export function mountHotel(host: HTMLElement, selectRoom?: (room: Room) => void, live = false) {
-  const renderer = new T.WebGLRenderer({ alpha: true, antialias: !live, powerPreference: live ? 'high-performance' : 'low-power' });
+  const surface = document.createElement('canvas');
+  const context = surface.getContext('webgl2', { alpha: true, antialias: !live, powerPreference: live ? 'high-performance' : 'low-power' });
+  if (!context) throw Error('WebGL 2 unavailable');
+  const renderer = new T.WebGLRenderer({ canvas: surface, context, alpha: true, antialias: !live });
   renderer.setPixelRatio(Math.min(devicePixelRatio, live ? 1.25 : 1.65));
   renderer.shadowMap.enabled = !live;
   renderer.shadowMap.type = T.PCFShadowMap;

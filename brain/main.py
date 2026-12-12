@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from hmac import compare_digest
 import logging
 import re
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
@@ -76,6 +76,9 @@ def authorize(
 
 
 Scope = Annotated[tuple[str, str], Depends(authorize)]
+ActivityWindow = Literal['hour', 'day', 'week', 'month', 'all']
+WINDOWS = {'hour': ('1 hour', '1 minute'), 'day': ('24 hours', '30 minutes'),
+           'week': ('7 days', '4 hours'), 'month': ('30 days', '1 day')}
 
 mount_training(app, authorize)
 mount_memory(app, authorize)
@@ -116,14 +119,15 @@ def read_ready(db):
 
 
 @app.get("/summary")
-def summary(request: Request, scope: Scope):
+def summary(request: Request, scope: Scope, window: ActivityWindow = 'hour'):
     with scoped(request.app.state.pool, *scope) as db:
         with db.pipeline():
-            cursors = read_summary(db)
+            cursors = read_summary(db, window)
         return summary_payload(cursors)
 
 
-def read_summary(db):
+def read_summary(db, window='hour'):
+    duration, bucket = WINDOWS.get(window, (None, None))
     return {
         "total": db.execute("SELECT count(*) AS count FROM mehmaan_core.brain_events"),
         "experiences": db.execute("""
@@ -154,29 +158,37 @@ def read_summary(db):
             GROUP BY event_type ORDER BY event_type
         """),
         "timeline": db.execute("""
-            WITH buckets AS (
-                SELECT generate_series(date_trunc('minute',now())-interval '59 minutes',
-                    date_trunc('minute',now()),interval '1 minute') AS minute
+            WITH earliest AS (
+                SELECT COALESCE(now() - %s::interval, min(occurred_at), now()) AS start_at
+                FROM mehmaan_core.brain_events
+            ), bounds AS (
+                SELECT start_at, COALESCE(%s::interval,
+                    greatest(interval '1 minute', (now()-start_at) / 59)) AS stride
+                FROM earliest
+            ), buckets AS (
+                SELECT generate_series(start_at,now(),stride) AS minute FROM bounds
             ), totals AS (
-                SELECT date_trunc('minute',occurred_at) AS minute,count(*)
-                FROM mehmaan_core.brain_events WHERE occurred_at >= now()-interval '60 minutes' GROUP BY 1
+                SELECT date_bin(stride,occurred_at,start_at) AS minute,count(*)
+                FROM mehmaan_core.brain_events CROSS JOIN bounds
+                WHERE occurred_at >= start_at AND occurred_at <= now() GROUP BY 1
             )
             SELECT buckets.minute,coalesce(totals.count,0) AS count FROM buckets LEFT JOIN totals USING(minute)
             ORDER BY minute
-        """),
+        """, (duration, bucket)),
         "subsystems": db.execute("""
             SELECT redacted_payload->>'subsystem' AS subsystem,count(*) FROM mehmaan_core.brain_events
-            WHERE occurred_at >= now()-interval '60 minutes' AND redacted_payload ? 'subsystem' GROUP BY 1 ORDER BY 2 DESC
-        """),
+            WHERE (%s::interval IS NULL OR occurred_at >= now()-%s::interval)
+              AND occurred_at <= now() AND redacted_payload ? 'subsystem' GROUP BY 1 ORDER BY 2 DESC
+        """, (duration, duration)),
         "agentActivity": db.execute("""
             SELECT redacted_payload->>'subsystem' AS agent,event_type AS type,count(*)
             FROM mehmaan_core.brain_events
-            WHERE occurred_at >= now()-interval '60 minutes'
+            WHERE (%s::interval IS NULL OR occurred_at >= now()-%s::interval) AND occurred_at <= now()
               AND redacted_payload->>'subsystem' IN ('vaani','maya','worker')
               AND event_type IN ('turn.received','turn.clarification_requested','turn.response_generated',
                                  'action.confirmation_requested','action.committed','action.failed')
             GROUP BY 1,2 ORDER BY 1,2
-        """),
+        """, (duration, duration)),
     }
 
 
@@ -225,11 +237,11 @@ def read_experiences(db, id=None):
 
 
 @app.get("/overview")
-def overview(request: Request, scope: Scope):
+def overview(request: Request, scope: Scope, window: ActivityWindow = 'hour'):
     with scoped(request.app.state.pool, *scope) as db:
         with db.pipeline():
             health_cursor = read_ready(db)
-            summary_cursors = read_summary(db)
+            summary_cursors = read_summary(db, window)
             experience_cursor = read_experiences(db)
             activity_cursor = read_activity(db)
         return {"health": health_cursor.fetchone(), "summary": summary_payload(summary_cursors),

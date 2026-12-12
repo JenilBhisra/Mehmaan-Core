@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { eventModules, modules, type Activity, type Module } from './contracts';
 import css from './core.module.css';
 
-export default function ActivityPanel({ events, selected, select, transport }: {
-  events: Activity[]; selected: Module | null; select: (module: Module | null) => void; transport: string;
+export default function ActivityPanel({ events, selected, select, transport, judge }: {
+  events: Activity[]; selected: Module | null; select: (module: Module | null) => void; transport: string; judge: boolean;
 }) {
   const [filters, setFilters] = useState({ source: '', category: '', status: '', trace: '' });
   const [paused, setPaused] = useState<Activity[] | null>(null);
@@ -17,7 +17,7 @@ export default function ActivityPanel({ events, selected, select, transport }: {
   const filter = (field: 'source' | 'category' | 'status', values: string[]) =>
     <select aria-label={field} value={filters[field]} onChange={event => setFilters({ ...filters, [field]: event.target.value })}>
       <option value="">{field[0].toUpperCase() + field.slice(1)}</option>
-      {values.map(value => <option key={value}>{value}</option>)}
+      {values.map(value => <option key={value} value={value}>{judge && value === 'real' ? 'Rehearsal application activity' : value}</option>)}
     </select>;
   return <section className={css.activity} aria-label="Live activity">
     <header><div><h2>Live activity</h2><span>{paused ? 'Paused' : transport}</span></div>
@@ -35,7 +35,7 @@ export default function ActivityPanel({ events, selected, select, transport }: {
       {!rows.length && <p className={css.empty}>{events.length ? 'No activity matches these filters.' : 'Waiting for recorded activity.'}</p>}
       {rows.map(event => <details key={event.id} data-event={event.type}>
         <summary><i style={{ background: modules[event.subsystem]?.color ?? '#a78bfa' }} />
-          <span><strong>{event.type.replace(/[._]/g, ' ')}</strong><small>{modules[event.subsystem]?.label} · {event.source} · {event.status}</small></span>
+          <span><strong>{event.type.replace(/[._]/g, ' ')}</strong><small>{modules[event.subsystem]?.label} · {judge && event.source === 'real' ? 'Rehearsal application activity' : event.source} · {event.status}</small></span>
           <time dateTime={event.time}>{new Date(event.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time>
         </summary>
         <div className={css.detail}><span>{event.live ? 'Received live' : 'History'} · {event.units} unit(s)</span>

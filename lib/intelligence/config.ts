@@ -6,6 +6,15 @@ export function coreEnabled(env: Environment = process.env) {
     (!env.VERCEL_ENV || env.MEHMAAN_CORE_HOSTED === 'true');
 }
 
+export function judgeRehearsal(env: Environment = process.env) {
+  if (env.MEHMAAN_JUDGE_REHEARSAL !== '1' || env.MEHMAAN_CORE_HOSTED === 'true' ||
+      env.MEHMAAN_CORE_DEV_HOST !== '127.0.0.1' || !coreEnabled(env)) return false;
+  try {
+    const url = new URL(env.PAL_DATABASE_URL ?? '');
+    return url.hostname === '127.0.0.1' && url.port === '55456' && url.pathname === '/mehmaan_core_test_judge';
+  } catch { return false; }
+}
+
 export function coreServiceOrigin(env: Environment = process.env) {
   const hosted = env.MEHMAAN_CORE_HOSTED === 'true';
   const token = env.MEHMAAN_CORE_SERVICE_TOKEN;

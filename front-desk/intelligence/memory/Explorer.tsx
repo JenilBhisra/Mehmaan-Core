@@ -37,6 +37,7 @@ export default function Explorer() {
   const [busy, setBusy] = useState(false);
   const element = useRef<HTMLDivElement>(null);
   const renderer = useRef<ReturnType<typeof mountGraph> | undefined>(undefined);
+  const hasMemories = Boolean(view?.memories.length);
   const controller = useRef<AbortController | undefined>(undefined);
   const refresh = useCallback(async (id?: string) => {
     controller.current?.abort();
@@ -62,14 +63,14 @@ export default function Explorer() {
   }, [refresh]);
   useEffect(() => {
     const host = element.current;
-    if (!host) return;
+    if (!host || !hasMemories) return;
     try {
       renderer.current = mountGraph(host, setSelected, setHover, () => setWebgl(false));
     } catch {
       queueMicrotask(() => setWebgl(false));
     }
     return () => { renderer.current?.dispose(); renderer.current = undefined; };
-  }, []);
+  }, [hasMemories]);
   const visible = useMemo(() => (view?.memories ?? []).filter(row => (!filter || row.type === filter) &&
     `${title(row)} ${row.id} ${JSON.stringify(row.content)}`.toLowerCase().includes(query.trim().toLowerCase())), [view, filter, query]);
   useEffect(() => { renderer.current?.update(visible, expanded); }, [visible, expanded]);
@@ -101,17 +102,17 @@ export default function Explorer() {
           <label className={css.input}>Search memories<input value={query} onChange={event => setQuery(event.target.value)} /></label>
           <label>Type<select value={filter} onChange={event => setFilter(event.target.value)}><option value="">All types</option>
             {[...new Set(view?.memories.map(row => row.type))].map(type => <option key={type}>{type}</option>)}</select></label>
-          {webgl && <><button type="button" onClick={() => renderer.current?.reset()}>Reset camera</button>
+          {webgl && hasMemories && <><button type="button" onClick={() => renderer.current?.reset()}>Reset camera</button>
             <button type="button" aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>Evidence links</button>
             {typeof document !== 'undefined' && document.fullscreenEnabled && <button type="button"
               onClick={() => void element.current?.parentElement?.requestFullscreen().catch(() => undefined)}>Fullscreen</button>}</>}
         </div>
         {view && <p className={css.subtle}>{visible.length} records · Synthetic teaching scope</p>}
-        <div className={css.graph} hidden={!webgl}>
+        <div className={css.graph} hidden={!webgl || !visible.length}>
           <div ref={element} className={css.canvasHost} />
           {hover && <span className={css.hover}>{hover}</span>}
         </div>
-        {!webgl && <p className={css.subtle}>3D is unavailable. Use the memory list to inspect evidence.</p>}
+        {!webgl && hasMemories && <p className={css.subtle}>WebGL 2 is unavailable. The memory list opens the same evidence records.</p>}
         <div className={css.list} aria-label="Keyboard-accessible memory list">
           {visible.map(row => <button type="button" aria-pressed={selected === row.id} onClick={() => setSelected(row.id)} key={row.id}>
             <span className={css.legend}><i style={{ background: colors[row.type] }} />{row.type}</span>{title(row)}

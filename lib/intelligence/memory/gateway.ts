@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { digest, sessionForRequest, SESSION_COOKIE } from '../../pal/access';
 import { inDemo, withDatabase, type Session } from '../../pal/database';
 import { hotelAccess } from '../../pal/hotel-mode';
-import { verifiedCoreDatabase } from '../config';
+import { judgeRehearsal, verifiedCoreDatabase } from '../config';
 import { coreDemoScope } from '../events';
 import { coreService } from '../client';
 import { stayMemorySubject } from './lifecycle';
@@ -38,8 +38,9 @@ export async function authorizeMemory(request: Request, audience: MemoryScope['a
       return auth ? { status: 200 as const, auth, state: doc.state, actor: session.actor.id } : { status: 403 as const };
     }
     if (session.actor.role !== 'staff') return { status: 403 as const };
-    const auth: MemoryScope = { scope: { kind: 'demo', id: hotel ? coreDemoScope('sandbox:' + key) : coreDemoScope(key) },
-      subject: digest('vaani-sandbox-v1:' + key), audience };
+    const teachingKey = hotel && judgeRehearsal() ? 'isolated-judge-rehearsal-v1' : key;
+    const auth: MemoryScope = { scope: { kind: 'demo', id: hotel ? coreDemoScope('sandbox:' + teachingKey) : coreDemoScope(key) },
+      subject: digest('vaani-sandbox-v1:' + teachingKey), audience };
     return { status: 200 as const, auth, state: doc.state, actor: session.actor.id };
   }, false);
   return hotel ? lookup() : inDemo(key, lookup);

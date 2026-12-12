@@ -17,7 +17,10 @@ export const title = (row: MemoryRow) => {
 };
 
 export function mountGraph(host: HTMLDivElement, select: (id: string) => void, hover: (value: string) => void, lost: () => void) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('webgl2', { antialias: true, alpha: true, powerPreference: 'low-power' });
+  if (!context) throw Error('WebGL 2 unavailable');
+  const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.65));
   renderer.domElement.setAttribute('aria-hidden', 'true');
   renderer.domElement.dataset.memoryCanvas = 'true';
