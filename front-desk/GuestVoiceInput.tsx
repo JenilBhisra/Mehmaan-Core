@@ -5,7 +5,7 @@ import { useVoice } from './useGuestVoice';
 import SarvamVoiceInput from './SarvamVoiceInput';
 import ManualSarvamInput from './ManualSarvamInput';
 import { browserRecognition, emptyCapture, manualRecognition } from './manual-recognition';
-import TalkMic from './TalkMic';
+import TalkMic, { type CapturePhase, type WaveformGreeting } from './TalkMic';
 import { endOfTurnDelay, type TurnCaptureOptions, type VoiceEvidence } from './turn-end';
 
 export type VoiceInputMode = 'wispr' | 'browser' | 'sarvam';
@@ -72,10 +72,12 @@ function WisprInput({ disabled, onSubmit, manual = false, label = 'Speak with Wi
 }
 
 export function ManualBrowserInput({ locale, assistant = 'Mehmaan', disabled, onSubmit, onListening, centerpiece, speaking, onBeforeStart, onCaption,
-  handsFree, autoStart, awaitingConfirmation }: {
+  handsFree, autoStart, awaitingConfirmation, waveform, onCapturePhase }: {
   locale: string; disabled: boolean; onSubmit: (text: string, evidence?: VoiceEvidence) => void; onListening: (value: boolean) => void;
   assistant?: string; centerpiece?: boolean; speaking?: boolean; onBeforeStart?: (automatic?: boolean) => false | void;
   onCaption?: (text: string) => void;
+  waveform?: WaveformGreeting;
+  onCapturePhase?: (phase: CapturePhase) => void;
 } & TurnCaptureOptions) {
   const [capture, setCapture] = useState(emptyCapture);
   const controller = useRef<ReturnType<typeof manualRecognition> | undefined>(undefined);
@@ -92,6 +94,10 @@ export function ManualBrowserInput({ locale, assistant = 'Mehmaan', disabled, on
   }, [locale, handsFree]);
   useEffect(() => { onListening(capture.phase === 'listening' || capture.phase === 'starting' || capture.phase === 'finishing'); }, [capture.phase, onListening]);
   useEffect(() => () => onListening(false), [onListening]);
+  useLayoutEffect(() => {
+    onCapturePhase?.(capture.phase === 'starting' ? 'permission' : capture.phase === 'listening' ? 'listening' :
+      capture.phase === 'finishing' ? 'processing' : capture.phase === 'paused' ? 'paused' : 'idle');
+  }, [capture.phase, onCapturePhase]);
   useEffect(() => {
     onCaption?.([capture.final, capture.interim].filter(Boolean).join(' ').slice(0, MAX_LENGTH));
   }, [capture.final, capture.interim, onCaption]);
@@ -110,14 +116,15 @@ export function ManualBrowserInput({ locale, assistant = 'Mehmaan', disabled, on
   }, [handsFree, disabled, capture.phase, capture.final, capture.interim, awaitingConfirmation]);
 
   const active = capture.phase === 'listening' || capture.phase === 'starting';
+  const waitingForMic = Boolean(waveform && capture.phase === 'starting');
   return <>
     {centerpiece ? <>
-      <TalkMic phase={active ? 'recording' : disabled || capture.phase === 'finishing' ? 'processing' : speaking ? 'speaking' : 'ready'}
-        label={active ? 'Done speaking' : disabled || capture.phase === 'finishing' ? 'Processing…' :
+      <TalkMic waveform={waveform} phase={waitingForMic ? 'permission' : active ? 'recording' : disabled || capture.phase === 'finishing' ? 'processing' : speaking ? 'speaking' : 'ready'}
+        label={waitingForMic ? 'Allow microphone access' : active ? (waveform ? 'Stop listening' : 'Done speaking') : disabled || capture.phase === 'finishing' ? 'Processing…' :
           capture.phase === 'paused' ? 'Continue speaking' : 'Tap to speak'}
-        status={active ? 'Listening · pause whenever you need to' : disabled || capture.phase === 'finishing' ? `${assistant} is processing` :
+        status={waitingForMic ? 'Waiting for microphone access' : active ? (waveform ? 'Listening to your request…' : 'Listening · pause whenever you need to') : disabled || capture.phase === 'finishing' ? `${assistant} is processing` :
           speaking ? `${assistant} is speaking` : 'Speak in your own language'}
-        disabled={disabled || capture.phase === 'finishing'} onClick={() => {
+        disabled={waitingForMic || disabled || capture.phase === 'finishing'} onClick={() => {
           if (active) { submissionMode.current = 'manual'; controller.current?.done(); }
           else if (onBeforeStart?.() !== false) controller.current?.start();
         }} />

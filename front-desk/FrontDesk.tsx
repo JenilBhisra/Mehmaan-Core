@@ -27,8 +27,14 @@ import Pal from './Pal';
 import { GuestInviteSignIn, Rooms, SignOut, StaySignIn } from './StayAccess';
 import { useGuestInviteHash } from './useGuestInviteHash';
 import WorkerDashboard from './WorkerDashboard';
+import ReceptionOrders from './ReceptionOrders';
 import { ReceptionWorkforce } from './WorkforcePanels';
 import { useWorkforce, type ReceptionView } from './useWorkforce';
+import AuthShell from '../app/login/AuthShell';
+import { BrandMark } from '../app/landing/SharedVisuals';
+import { Icon } from '../app/landing/Icon';
+import theme from '../app/landing/landing.module.css';
+import styles from './reception.module.css';
 
 type View = 'Staff' | 'Guest';
 const navigationItems = [
@@ -54,7 +60,8 @@ function ReceptionWorkforceTab({ actor }: { actor: string }) {
   return view ? <ReceptionWorkforce view={view} actor={actor} send={send} /> : <p>Loading workforce…</p>;
 }
 
-function DeskLoading({ issue }: { issue?: string }) {
+function DeskLoading({ hotel, issue }: { hotel: boolean; issue?: string }) {
+  if (hotel) return <AuthShell><p role="status">{issue ?? 'Loading Mehmaan…'}</p></AuthShell>;
   if (issue) return <main className="folio-card" role="status">{issue}</main>;
 
   return (
@@ -69,21 +76,21 @@ function DeskLoading({ issue }: { issue?: string }) {
 
 export default function FrontDesk({ hotel }: { hotel: boolean }) {
   const hash = useGuestInviteHash();
-  if (hash === null) return <DeskLoading />;
+  if (hash === null) return <DeskLoading hotel={hotel} />;
   if (new URLSearchParams(hash.slice(1)).has('guest')) return <GuestInviteSignIn hotel={hotel} />;
   return <StoreProvider><Desk hotel={hotel} /></StoreProvider>;
 }
 
 function Desk({ hotel }: { hotel: boolean }) {
   const { hydrated, storageIssue } = useStore();
-  return hydrated ? <FleetDesk hotel={hotel} /> : <DeskLoading issue={storageIssue} />;
+  return hydrated ? <FleetDesk hotel={hotel} /> : <DeskLoading hotel={hotel} issue={storageIssue} />;
 }
 
 function FleetDesk({ hotel }: { hotel: boolean }) {
   const { actor, storageIssue, guestSessionEnded } = useStore();
   if (actor?.role === 'worker') return <WorkerDashboard key={actor.id} workerId={actor.workerId} />;
   if (actor) return <Dashboard key={actor.role === 'guest' ? actor.id + ':' + actor.room : actor.id} hotel={hotel} />;
-  return hotel && !storageIssue ? <StaySignIn ended={guestSessionEnded} /> : <DeskLoading issue={storageIssue} />;
+  return hotel && !storageIssue ? <StaySignIn ended={guestSessionEnded} /> : <DeskLoading hotel={hotel} issue={storageIssue} />;
 }
 
 function GuestDeliveryUpdate({ orders, conversationLocale }: { orders: Order[]; conversationLocale?: ReplyLocale }) {
@@ -111,14 +118,17 @@ function Dashboard({ hotel }: { hotel: boolean }) {
     serviceAnalytics, serviceWorkers, request, last, guestLocale } = useStore();
   const search = useSearchParams();
   const staff = actor?.role === 'staff';
+  const reception = staff && hotel;
   const view: View = staff ? 'Staff' : 'Guest';
   const room = actor?.role === 'guest' ? actor.room ?? '' : '';
-  const [navigationOpen, setNavigationOpen] = useState(true);
+  const [navigationOpen, setNavigationOpen] = useState(() =>
+    !reception || typeof window === 'undefined' || !window.matchMedia('(max-width: 760px)').matches);
+  const menuToggle = useRef<HTMLButtonElement>(null);
   const [liveCall, setLiveCall] = useState(false);
   const updateLiveCall = useCallback((active: boolean) => {
     setLiveCall(active);
-    if (active && window.matchMedia('(max-width: 700px)').matches) setNavigationOpen(false);
-  }, []);
+    if (active && window.matchMedia(reception ? '(max-width: 760px)' : '(max-width: 700px)').matches) setNavigationOpen(false);
+  }, [reception]);
   const [draft, setDraft] = useState<Order>();
   const [notice, setNotice] = useState('');
   const [voicePayment, setVoicePayment] = useState<{ orderId: string; attemptId: string }>();
@@ -186,6 +196,7 @@ function Dashboard({ hotel }: { hotel: boolean }) {
     : !staff && tab === 'orders' ? 'My orders'
     : !staff && tab === 'fleet' ? 'My Fleet' : navigationItems.find(({ id }) => id === tab)?.label;
   const stockOrder = staff && tab === 'orders' ? search.get('stockOrder') : null;
+  const receptionOrders = reception && tab === 'orders';
   const showQueue = staff && !hotel && !state.simulation && tab === 'queue';
   const visibleOrders = showQueue ? state.orders.filter(o => orderPhase(o.phase) === 'QUEUED') : staff ? state.orders.filter(({ id }) => !stockOrder || id === stockOrder).reverse() :
     guestOrders(state.orders, room, state.billing);
@@ -200,18 +211,25 @@ function Dashboard({ hotel }: { hotel: boolean }) {
     onClose={() => { setVoicePayment(undefined); setGuestContext('payment', ''); }} onBill={() => goGuest('bill')} />;
 
   return (
-    <div className="ops-container">
+    <div className={`ops-container${reception ? ' ' + theme.theme + ' ' + styles.reception : ''}`}>
       <div className={`ops-shell${navigationOpen ? ' ops-shell-sidebar' : ''}${voiceCall ? ' ops-shell-live' : ''}`}>
-        {navigationOpen && <aside className="ops-sidebar" id="ops-navigation">
-          <Link href="/login" className="ops-brand ops-home-link" prefetch={false} aria-label="Mehmaan dashboard">
-            <span className="ops-brand-mark" aria-hidden="true">M</span>Mehmaan
+        {navigationOpen && <aside className="ops-sidebar" id="ops-navigation" onKeyDown={reception ? (event) => {
+          if (event.key === 'Escape') { setNavigationOpen(false); menuToggle.current?.focus(); }
+        } : undefined}>
+          <Link href="/login" className={reception ? styles.brand + ' ' + theme.brand : 'ops-brand ops-home-link'} prefetch={false} aria-label="Mehmaan dashboard">
+            {reception ? <BrandMark /> : <span className="ops-brand-mark" aria-hidden="true">M</span>}Mehmaan
           </Link>
+          {reception && <p className={styles.navigationLabel} aria-hidden="true">Reception</p>}
           <nav className="ops-nav" aria-label={staff ? (hotel ? 'Reception' : 'Staff operations') : 'Guest services'}>
             {navItems.map(({ id, label, icon }) => {
               const href = tabHref(id, view);
               return <Link key={id} href={href} prefetch={false} onNavigate={(event) => {
                 event.preventDefault();
                 if (id !== tab) window.history.pushState(null, '', href);
+                if (reception && window.matchMedia('(max-width: 760px)').matches) {
+                  setNavigationOpen(false);
+                  menuToggle.current?.focus();
+                }
               }} aria-current={tab === id ? 'page' : undefined}>
               <svg className="ops-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon} /></svg>
               {id === 'voice' ? assistant : !staff && id === 'orders' ? 'My orders' :
@@ -219,28 +237,45 @@ function Dashboard({ hotel }: { hotel: boolean }) {
               {staff && navCounts[id] !== undefined && <span className="ops-nav-count">{navCounts[id]}</span>}
               </Link>;
             })}
-            <Link href={state.simulation || state.hotelSimulation ? `/simulation/${staff ? 'staff' : 'guest'}` : '/simulation/preview'} prefetch={false}>Simulation</Link>
+            <Link href={state.simulation || state.hotelSimulation ? `/simulation/${staff ? 'staff' : 'guest'}` : '/simulation/preview'} prefetch={false}>
+              {reception && <Icon className="ops-icon" name="robot" />}Simulation
+            </Link>
             {staff && <CoreIndicator hotel={hotel} />}
           </nav>
         </aside>}
 
         <main className="ops-main">
-          <header className="ops-toolbar">
-            <button type="button" className="btn btn-secondary btn-icon" onClick={() => setNavigationOpen(!navigationOpen)}
+          <header className={`ops-toolbar${reception ? ' ' + styles.toolbar : ''}`}>
+            <button ref={menuToggle} type="button" className="btn btn-secondary btn-icon" onClick={() => {
+              setNavigationOpen(!navigationOpen);
+              if (reception && !navigationOpen && window.matchMedia('(max-width: 760px)').matches) {
+                window.requestAnimationFrame(() => document.getElementById('ops-navigation')?.querySelector('a')?.focus());
+              }
+            }}
               aria-label={navigationOpen ? 'Hide menu' : 'Show menu'} aria-expanded={navigationOpen}
               aria-controls={navigationOpen ? 'ops-navigation' : undefined}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+              {reception ? <Icon name="menu" /> :
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>}
             </button>
-            {!navigationOpen && <Link href="/login" className="ops-home-link" prefetch={false} aria-label="Mehmaan dashboard"><strong>Mehmaan</strong></Link>}
-            {tab !== 'voice' && <span className="tag tag-neutral">{staff ? (hotel ? 'Reception' : 'Staff session') : 'Room ' + room}</span>}
-            {hotel ? <SignOut /> : <div className="ops-role-switch" role="group" aria-label="Dashboard role">
+            {!navigationOpen && <Link href="/login" className={reception ? styles.compactBrand + ' ' + theme.brand : 'ops-home-link'}
+              prefetch={false} aria-label="Mehmaan dashboard">
+              {reception && <BrandMark />}<strong>Mehmaan</strong>
+            </Link>}
+            {reception && <span className={styles.breadcrumb}>Reception <span aria-hidden="true">/</span> <strong>{title}</strong></span>}
+            {!reception && tab !== 'voice' && <span className="tag tag-neutral">{staff ? 'Staff session' : 'Room ' + room}</span>}
+            {hotel ? <SignOut className={reception ? `${theme.button} ${theme.primary} ${styles.signOut}` : undefined} /> : <div className="ops-role-switch" role="group" aria-label="Dashboard role">
               <button type="button" className="btn btn-secondary" aria-pressed={!staff}
                 onClick={() => void switchRole('guest')}>Guest</button>
               <button type="button" className="btn btn-secondary" aria-pressed={staff}
                 onClick={() => void switchRole('staff')}>Staff</button>
             </div>}
           </header>
-          {tab === 'voice' ? <h1 className="talk-sr">Talk to {assistant}</h1> : <div className="ops-section-head"><h1>{title}</h1></div>}
+          {tab === 'voice' ? <h1 className="talk-sr">Talk to {assistant}</h1> :
+            reception && tab === 'fleet' ? <header className={`ops-section-head ${styles.fleetHeading}`}>
+              <h1>Fleet</h1>
+              <p>Monitor robot deliveries and explore your hotel environment.</p>
+            </header> :
+            tab !== 'rooms' && tab !== 'accounting' && tab !== 'stock' && !receptionOrders && <div className="ops-section-head"><h1>{title}</h1></div>}
           {storageIssue && <p role="status">{storageIssue}</p>}
           {!staff && <GuestDeliveryUpdate orders={visibleOrders} conversationLocale={guestLocale ?? last?.speechLocale} />}
           {emergencyReports.length > 0 && <section className="ops-panel" role="alert" aria-label="Open emergency reports">
@@ -251,8 +286,11 @@ function Dashboard({ hotel }: { hotel: boolean }) {
           {!staff && draft && <OrderReview draft={draft} onCancel={() => setDraft(undefined)} onConfirm={confirmOrder} />}
           {notice && <p role="status">{notice}</p>}
           {!staff && tab === 'menu' && <GuestMenu room={room} onReview={reviewMenuOrder} />}
-          {tab === 'voice' && <Pal onNavigate={openReceipt} onLiveChange={updateLiveCall} paymentCard={voiceCall ? paymentPanel : undefined}
-            onPayment={(payment) => { setVoicePayment(payment); setGuestContext('payment', payment.orderId); }} />}
+          {tab === 'voice' && <>
+            <Pal onNavigate={openReceipt} onLiveChange={updateLiveCall} paymentCard={voiceCall ? paymentPanel : undefined}
+              onPayment={(payment) => { setVoicePayment(payment); setGuestContext('payment', payment.orderId); }} />
+            {reception && !voiceCall && <footer className={styles.footer}>Mehmaan · Reception intelligence</footer>}
+          </>}
           {(state.simulation || state.hotelSimulation && !staff) && (tab === 'queue' || tab === 'fleet') && <DeliveryDesk />}
           {staff && hotel && tab === 'rooms' && <Rooms />}
           {staff && tab === 'cash' && hydrated && <CashConfirmations />}
@@ -262,14 +300,18 @@ function Dashboard({ hotel }: { hotel: boolean }) {
           {!staff && hydrated && room && tab === 'checkout' && <Checkout room={room}
             onChoice={(id) => goGuest('orders', id)} onBill={() => goGuest('bill')} />}
           {!voiceCall && paymentPanel}
-          {tab === 'fleet' && <GroundFloorPreview />}
-          {staff && tab === 'orders' && serviceAnalytics && <section className="ops-panel">
+          {tab === 'fleet' && (reception
+            ? <div className={styles.fleetFrame}><GroundFloorPreview /></div>
+            : <GroundFloorPreview />)}
+          {receptionOrders && <ReceptionOrders stockOrder={stockOrder} onShowAll={() =>
+            window.history.replaceState(null, '', tabHref('orders', 'Staff'))} />}
+          {!receptionOrders && staff && tab === 'orders' && serviceAnalytics && <section className="ops-panel">
             <h2>MEHMAAN — Intelligent Service Orchestration</h2>
             {serviceAnalytics.map(row => <p key={row.department}>{row.name} · {row.requests} requests · {row.completed} completed · {row.breached} overdue
               {row.averageMinutes !== undefined && ` · ${row.averageMinutes.toFixed(1)} min average service`}</p>)}
             {serviceWorkers?.map(worker => <p key={worker.id}>{worker.id} · {departments[worker.department].name} · {worker.availability.toLowerCase()}</p>)}
           </section>}
-          {(tab === 'orders' || showQueue) && <section className="ops-panel ops-table" aria-label="Orders" tabIndex={0}>
+          {(!receptionOrders && tab === 'orders' || showQueue) && <section className="ops-panel ops-table" aria-label="Orders" tabIndex={0}>
             {stockOrder && <div className="ops-toolbar"><button type="button" className="btn btn-secondary"
               onClick={() => window.history.replaceState(null, '', tabHref('orders', 'Staff'))}>Show all orders</button></div>}
             {visibleOrders.length ? <table className="table">

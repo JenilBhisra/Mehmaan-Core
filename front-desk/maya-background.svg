@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+  <defs>
+    <linearGradient id="maya" x1="0%" y1="25%" x2="100%" y2="75%">
+      <stop offset="0%" stop-color="#A3D5BC"/>
+      <stop offset="30%" stop-color="#58B0B0"/>
+      <stop offset="65%" stop-color="#115E86"/>
+      <stop offset="100%" stop-color="#054D7B"/>
+    </linearGradient>
+    <filter id="grain" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".82" numOctaves="3" stitchTiles="stitch"/>
+    </filter>
+  </defs>
+  <rect width="100%" height="100%" fill="url(#maya)"/>
+  <rect width="100%" height="100%" filter="url(#grain)" opacity=".065"/>
+</svg>

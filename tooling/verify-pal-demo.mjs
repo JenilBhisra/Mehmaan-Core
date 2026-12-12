@@ -122,7 +122,9 @@ try {
   await say(s, 'Cash requested. Reception still needs to confirm receipt.');
   await button(s, 'Staff').click();
   await s.getByRole('link', { name: /^Stock/ }).click();
-  await s.locator('.inventory-list li').filter({ hasText: 'Burger' }).getByText('48 pieces', { exact: true }).waitFor();
+  await s.getByRole('table', { name: 'Inventory directory' }).getByRole('row')
+    .filter({ has: s.getByRole('rowheader', { name: 'Burger', exact: true }) })
+    .getByRole('cell', { name: '48 pieces', exact: true }).waitFor();
   await s.getByRole('link', { name: /^Cash confirmations/ }).click();
   await button(s, 'Confirm cash received').click();
   await s.getByText('Recorded ₹100 cash for room 102.').waitFor();

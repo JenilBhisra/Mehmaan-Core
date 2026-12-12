@@ -1,0 +1,489 @@
+.reception {
+  --color-bg: var(--landing-bg);
+  --color-sidebar: var(--landing-surface);
+  --color-surface: var(--landing-bg);
+  --color-text: var(--landing-heading);
+  --color-accent: var(--landing-primary);
+  --color-accent-600: var(--landing-primary-hover);
+  --color-accent-700: var(--landing-primary);
+  --color-accent-800: var(--landing-primary-hover);
+  --color-accent-900: var(--landing-heading);
+  --color-accent-100: var(--landing-surface);
+  --color-accent-200: #eae9e0;
+  --color-divider: var(--landing-border);
+  --color-soft: var(--landing-surface);
+  --color-focus: var(--landing-deep-blue);
+  --color-neutral-100: var(--landing-surface);
+  --color-neutral-200: var(--landing-border);
+  --color-neutral-300: var(--landing-border);
+  --color-neutral-600: var(--landing-text);
+  --color-neutral-700: var(--landing-text);
+  --color-neutral-800: var(--landing-heading);
+  --color-neutral-900: var(--landing-heading);
+  --color-gradient-muted: #e6f0ea;
+  --font-body: var(--landing-body-font);
+  --font-heading: var(--landing-heading-font);
+  --font-heading-weight: 400;
+  --ops-gradient: var(--landing-primary);
+  --radius-sm: 6px;
+  --radius-md: 7px;
+  --radius-lg: 8px;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --reference-unit: clamp(1px, 100vw / 850, 2.25px);
+  --reception-padding: calc(20 * var(--reference-unit));
+  --reception-header: clamp(64px, 8vw - 47px, 46 * var(--reference-unit));
+  --reception-overview-accent: linear-gradient(105deg, transparent 57%,
+    color-mix(in srgb, var(--landing-mint) 13%, transparent) 81%,
+    color-mix(in srgb, var(--landing-teal) 15%, transparent));
+  --maya-heading: var(--landing-heading-font);
+  --navigation-active: #eae9e0;
+  --navigation-hover: #f0efe7;
+  background: var(--landing-bg);
+  color: var(--landing-heading);
+  font-family: var(--landing-body-font);
+}
+
+.reception :global(.ops-shell-sidebar) {
+  grid-template-columns: clamp(210px, 16.82vw, 324px) minmax(0, 1fr);
+}
+.reception :global(.ops-sidebar) { padding: clamp(22px, 1.7vw, 30px) 12px; }
+.reception .brand {
+  width: fit-content;
+  margin: 0 12px clamp(32px, 3.2vw, 56px);
+  color: var(--landing-heading);
+  text-decoration: none;
+}
+.navigationLabel {
+  margin: 0 12px 13px;
+  color: var(--landing-text);
+  font-size: clamp(11px, .75vw, 14px);
+  letter-spacing: .11em;
+  text-transform: uppercase;
+}
+.reception :global(.ops-nav) { gap: clamp(6px, .44vw, 8px); }
+.reception :global(.ops-nav) :is(a, button) {
+  min-height: clamp(42px, 4vw - 15px, 54px);
+  padding-inline: 10px;
+  gap: 10px;
+  border-radius: 5px;
+  font-size: clamp(14px, 1vw, 17px);
+}
+.reception :global(.ops-icon) { width: 16px; height: 16px; color: var(--landing-text); }
+.reception :global(.ops-nav) :is(a, button):hover { background: var(--navigation-hover); }
+.reception :global(.ops-nav) :is(a, button)[aria-current] {
+  border-color: transparent;
+  border-inline-start: 2px solid var(--landing-primary);
+  background: var(--navigation-active);
+  font-weight: 600;
+}
+.reception :global(.ops-nav-count) {
+  min-width: 1.5em;
+  font-size: 11px;
+  color: var(--landing-text);
+  text-align: center;
+}
+.reception :global(.ops-shell:not(.ops-shell-live) .ops-main) { padding: 0 var(--reception-padding) 24px; }
+.reception :global(.ops-shell:not(.ops-shell-live)) .toolbar {
+  min-height: var(--reception-header);
+  margin: 0 calc(-1 * var(--reception-padding)) calc(19 * var(--reference-unit));
+  padding: 10px var(--reception-padding);
+  flex-wrap: nowrap;
+  border-bottom: 1px solid var(--landing-border);
+  background: var(--landing-bg);
+}
+.toolbar :global(.btn-icon) { min-width: 36px; min-height: 40px; border-color: transparent; padding: 4px; }
+.toolbar .signOut { margin-inline-start: auto; min-height: 36px; padding-inline: 12px; cursor: pointer; }
+.toolbar .signOut:disabled { cursor: wait; opacity: .77; }
+.toolbar .compactBrand { flex: none; color: var(--landing-heading); text-decoration: none; }
+.compactBrand strong { font-weight: inherit; }
+.breadcrumb { min-width: 0; color: var(--landing-text); font-size: 13px; }
+.breadcrumb span { margin-inline: 2px; }
+.breadcrumb strong { color: var(--landing-heading); font-weight: 600; }
+.reception :global(.ops-section-head h1) { font-size: clamp(32px, 3.5vw, 45px); }
+.reception .fleetHeading {
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  min-height: 106px;
+  margin-bottom: 20px;
+  padding: 20px 26px;
+  border: 1px solid var(--landing-border);
+  background: linear-gradient(110deg,
+    var(--landing-bg) 45%,
+    color-mix(in srgb, var(--landing-mint) 40%, var(--landing-bg)) 80%,
+    color-mix(in srgb, var(--landing-teal) 55%, var(--landing-bg)));
+}
+.reception .fleetHeading h1 {
+  font: 400 38px/1.05 Georgia, "Times New Roman", serif;
+  letter-spacing: -.025em;
+}
+.fleetHeading p { margin: 0; color: var(--landing-text); font-size: 14px; line-height: 1.25; }
+@media (max-width: 760px) {
+  .reception .fleetHeading { padding: 10px 16px; }
+}
+.fleetFrame > nav[aria-label="Fleet views"] {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0;
+  overflow-x: auto;
+  margin-bottom: 16px;
+  padding-block: 3px;
+}
+/* The Fleet switcher sits alongside the viewer. Camera controls live inside it. */
+.fleetFrame > nav[aria-label="Fleet views"] > button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 39px;
+  padding: 0 18px;
+  border: 1px solid var(--landing-border);
+  border-radius: 0;
+  background: var(--landing-bg);
+  color: var(--landing-heading);
+  font: 500 13px/1.2 var(--landing-body-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fleetFrame > nav[aria-label="Fleet views"] > button + button { margin-inline-start: -1px; }
+.fleetFrame > nav[aria-label="Fleet views"] > button:first-child,
+.fleetFrame > nav[aria-label="Fleet views"] > a + button { border-radius: 4px 0 0 4px; }
+.fleetFrame > nav[aria-label="Fleet views"] > button:last-child,
+.fleetFrame > nav[aria-label="Fleet views"] > button:has(+ a) { border-radius: 0 4px 4px 0; }
+.fleetFrame > nav[aria-label="Fleet views"] > button:hover { background: var(--landing-surface); }
+.fleetFrame > nav[aria-label="Fleet views"] > button[aria-pressed="true"] {
+  z-index: 1;
+  border-color: var(--landing-primary);
+  background: var(--landing-primary);
+  color: var(--landing-white);
+}
+.fleetFrame > nav[aria-label="Fleet views"] > button:focus-visible {
+  z-index: 2;
+  outline-offset: -3px;
+}
+.fleetFrame > nav[aria-label="Fleet views"] > button[aria-pressed="true"]:focus-visible { outline-color: var(--landing-white); }
+.fleetFrame > nav[aria-label="Fleet views"] > a {
+  flex: none;
+  margin-inline: 12px;
+  color: var(--landing-heading);
+  font: 500 13px/1.2 var(--landing-body-font);
+}
+.fleetFrame > section[aria-label="Ground-floor simulation"] {
+  border-radius: 0;
+}
+.fleetFrame > section[aria-label="Ground-floor simulation"] > h2 {
+  margin: 0;
+  padding: 16px 22px 0;
+  color: var(--landing-heading);
+  font: 400 28px/1.15 Georgia, "Times New Roman", serif;
+}
+.fleetFrame > section[aria-label="Ground-floor simulation"] > p {
+  margin: 6px 0 16px;
+  padding-inline: 22px;
+  color: var(--landing-text);
+  font: 400 14px/1.4 var(--landing-body-font);
+}
+.fleetFrame > section:not([aria-label]) { outline: 1px solid var(--landing-border); }
+/* Expanded floors need to remain direct items of the dashboard's flex layout. */
+.fleetFrame:has(> section > nav[aria-label="View controls"]) { display: contents; }
+.reception :global(.folio-card) { border-radius: var(--radius-lg); }
+.reception :global(.folio-dialog) {
+  border-radius: var(--radius-lg);
+  box-shadow: 0 12px 35px rgb(48 33 22 / 12%);
+}
+.reception :global(.folio-dialog)::backdrop { background: rgb(48 33 22 / 46%); }
+.reception :global(.folio-primary.folio-gradient) {
+  background: var(--landing-primary);
+  color: var(--landing-white);
+}
+.reception :global(.folio-primary.folio-gradient):hover {
+  background: var(--landing-primary-hover);
+  box-shadow: none;
+}
+.reception :global(.folio-secondary):hover { background: var(--navigation-hover); }
+.reception :focus-visible { outline: 2px solid var(--landing-deep-blue); outline-offset: 3px; }
+.footer {
+  margin-top: calc(20 * var(--reference-unit));
+  padding-top: calc(7 * var(--reference-unit));
+  border-top: 1px solid var(--landing-border);
+  color: var(--landing-text);
+  font-size: clamp(12px, .95vw, 15px);
+}
+
+.reception .workspace {
+  --talk-rule: var(--landing-border);
+  --talk-ink: var(--landing-heading);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: none;
+  border: 1px solid var(--landing-border);
+  border-radius: 0;
+  background: var(--landing-bg);
+  box-shadow: none;
+  color: var(--landing-heading);
+  font-family: var(--landing-body-font);
+}
+.workspace :global(.talk-stage) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: calc(12 * var(--reference-unit)) var(--reception-padding) calc(18 * var(--reference-unit));
+  border-radius: 0;
+  color: var(--landing-white);
+}
+.workspace :global(.talk-top) {
+  align-items: start;
+  color: var(--landing-white);
+  font-size: clamp(13px, 1.03vw, 16px);
+  text-shadow: none;
+}
+.workspace :global(.talk-wordmark) {
+  margin-bottom: 4px;
+  color: inherit;
+  font: 400 clamp(29px, calc(22 * var(--reference-unit)), 50px)/1 var(--maya-heading);
+  letter-spacing: -.02em;
+}
+.workspace :global(.talk-language) { color: white; font-size: 12px; text-shadow: none; }
+.workspace :global(.talk-language select) {
+  width: clamp(160px, 12.6vw, 213px);
+  max-width: 100%;
+  min-height: 40px;
+  border-radius: 7px;
+  background: var(--landing-bg);
+  color: var(--landing-heading);
+  font-size: 13px;
+}
+.voiceControl { width: 100%; padding-top: calc(31 * var(--reference-unit)); text-align: center; }
+.greeting { display: grid; gap: 8px; text-shadow: none; }
+.greeting > p:first-child {
+  font: 400 clamp(40px, calc(36 * var(--reference-unit)), 81px)/1.04 var(--maya-heading);
+  letter-spacing: -.025em;
+}
+.greeting > p:first-child[lang='gu-IN'], .greeting > p:first-child[lang='hi-IN'] {
+  font-family: var(--landing-body-font);
+  font-size: clamp(32px, 3vw, 44px);
+  letter-spacing: normal;
+}
+.greeting > p + p { font-size: clamp(14px, 1.1vw, 19px); }
+.workspace .voiceControl[data-phase='ready'] .greeting { gap: 4px; }
+.workspace .voiceControl[data-phase='ready'] .greeting > p:first-child {
+  font-size: clamp(16px, 1.35vw, 22px);
+}
+.workspace .greeting > p + p { font-size: 12px; }
+.waveformTrack {
+  display: grid;
+  place-items: center;
+  min-height: calc(66 * var(--reference-unit));
+  margin-top: calc(25.5 * var(--reference-unit));
+}
+.waveformTrack line {
+  transform-origin: center;
+  transition: transform .13s ease-out;
+}
+.voiceControl[data-phase='recording'] .waveformTrack line {
+  transform: scaleY(calc(.94 + var(--mic-volume, 0) * .45));
+  animation: waveform-fade .95s ease-in-out infinite alternate;
+}
+.voiceControl[data-phase='processing'] .waveformTrack line { animation: waveform-fade 1.5s ease-in-out infinite alternate; }
+.voiceControl[data-phase='speaking'] .waveformTrack line { animation: waveform-reply .56s ease-in-out infinite alternate; }
+.voiceControl .waveformTrack line:nth-child(3n) { animation-delay: -.35s; }
+.voiceControl .waveformTrack line:nth-child(5n + 2) { animation-delay: -.65s; }
+@keyframes waveform-fade { to { opacity: .43; } }
+@keyframes waveform-reply { to { transform: scaleY(1.2); opacity: .77; } }
+.waveformTrack :global(.talk-mic) {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  z-index: 1;
+  width: max-content;
+  min-width: clamp(132px, 11.6vw, 205px);
+  max-width: 100%;
+  height: auto;
+  margin: 0;
+}
+.waveformTrack button svg { flex: none; width: clamp(16px, 1.4vw, 24px); height: auto; }
+.waveformTrack :global(.talk-mic)[data-icon-only] {
+  width: 47px;
+  min-width: 47px;
+  height: 47px;
+  padding: 0;
+}
+.waveformTrack :global(.talk-mic)::before, .waveformTrack :global(.talk-mic)::after { content: none; }
+.waveformTrack :global(.talk-mic):hover:not(:disabled) { background: var(--landing-surface); }
+.voiceStatus { font-size: clamp(13px, 1vw, 17px); text-shadow: none; }
+.workspace :global(.talk-stage) > :global(.talk-alternatives) { width: 100%; }
+.workspace .modeControls {
+  justify-content: space-around;
+  gap: 0 7px;
+  margin-top: calc(33 * var(--reference-unit));
+  padding-top: calc(6 * var(--reference-unit));
+  border-top: 1px solid rgb(255 255 255 / 35%);
+}
+.workspace .ready {
+  margin-top: auto;
+  padding-top: 10px;
+  font-size: clamp(11px, .85vw, 14px);
+  color: var(--landing-white);
+}
+.workspace :global(.talk-stage) > :is(:global(.talk-draft), :global(.talk-hint)) { margin-top: 12px; }
+.workspace :global(.talk-alternatives button), .workspace :global(.talk-quiet) { font-size: 13px; font-weight: 400; }
+.workspace .modeControls > button { font-size: 10px; }
+.workspace :global(.talk-stage) :is(:global(.talk-quiet), :global(.talk-alternatives button)) {
+  color: var(--landing-white);
+  text-shadow: none;
+}
+.workspace :global(.talk-stage) :is(button, select, textarea):focus-visible {
+  outline: 2px solid var(--landing-white);
+  outline-offset: 3px;
+}
+.workspace :global(.talk-conversation) :is(button, select, textarea):focus-visible {
+  outline: 2px solid var(--landing-deep-blue);
+  outline-offset: 3px;
+}
+.workspace :global(.talk-stage .talk-alternatives button:disabled) { cursor: default; opacity: .75; }
+.workspace :global(.talk-stage .talk-draft) label { font-size: 13px; }
+.workspace :global(.talk-draft .input) {
+  border-radius: 6px;
+  border-color: var(--landing-border);
+  background: var(--landing-bg);
+  color: var(--landing-heading);
+}
+.workspace :global(.talk-draft button) {
+  min-height: 40px;
+  padding-inline: 14px;
+  border-radius: 7px;
+  background: var(--landing-primary);
+  text-decoration: none;
+  text-shadow: none;
+}
+.workspace :global(.talk-draft button):hover:not(:disabled) { background: var(--landing-primary-hover); }
+.workspace :global(.talk-conversation) {
+  gap: calc(6 * var(--reference-unit));
+  padding: calc(19 * var(--reference-unit)) calc(22 * var(--reference-unit));
+  border-left: 0;
+  border-top: 1px solid var(--landing-border);
+}
+.workspace :global(.talk-conversation):has(.empty) {
+  background: var(--landing-bottom-glow);
+}
+.workspace :global(.talk-conversation h2) {
+  color: var(--landing-heading);
+  font: 400 clamp(30px, calc(24 * var(--reference-unit)), 54px)/1.07 var(--maya-heading);
+  letter-spacing: -.025em;
+}
+.conversationIntro { color: var(--landing-text); font-size: clamp(13px, 1.03vw, 17px); }
+.workspace :global(.talk-shortcuts) {
+  width: 100%;
+  margin-top: calc(6 * var(--reference-unit));
+  padding-bottom: calc(22 * var(--reference-unit));
+  border-bottom: 1px solid var(--landing-border);
+}
+.empty {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: calc(6 * var(--reference-unit));
+  width: 100%;
+  padding: calc(45 * var(--reference-unit)) 10px calc(48 * var(--reference-unit));
+  text-align: center;
+  color: var(--landing-text);
+}
+.empty svg { width: clamp(36px, calc(36 * var(--reference-unit)), 72px); height: auto; stroke-width: .7; }
+.empty h3 {
+  margin: 0;
+  color: var(--landing-heading);
+  font: 400 clamp(23px, calc(17 * var(--reference-unit)), 38px)/1.15 var(--maya-heading);
+}
+.empty p { font-size: clamp(13px, 1.03vw, 16px); }
+.workspace :global(.talk-transcript), .workspace :global(.talk-conversation .folio-receipt) {
+  border-radius: 6px;
+  border-color: var(--landing-border);
+  background: var(--landing-surface);
+  animation: none;
+}
+.workspace :global(.talk-reply-caption) {
+  width: 100%;
+  border-block: 1px solid var(--landing-border);
+  padding-block: 13px;
+}
+.workspace :global(.talk-reply) { font-size: 15px; line-height: 1.6; }
+.workspace :global(.talk-transcript small), .workspace :global(.talk-reply-caption small) { color: var(--landing-text); }
+.workspace :global(.talk-conversation .talk-quiet) { color: var(--landing-heading); }
+.workspace :global(.talk-conversation [role='alert']) { color: #853c32; }
+
+.reception .compactWorkspace {
+  --reference-unit: clamp(1px, 0.073vw, 1.11px);
+}
+.compactWorkspace .greeting, .compactWorkspace .voiceStatus { color: var(--landing-white); }
+.compactWorkspace :global(.talk-conversation) .stockPreview { padding: 12px 14px; border-radius: 0; background: var(--landing-bg); }
+.stockPreview h3 { margin: 0; font: 400 22px/1.15 var(--maya-heading); }
+.stockPreview dl { display: grid; gap: 4px; margin: 0; }
+.stockPreview dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding-block: 4px; border-top: 1px solid var(--landing-border); }
+.stockPreview dt { color: var(--landing-text); }
+.stockPreview dd { margin: 0; font-weight: 500; }
+.compactWorkspace :global(.talk-conversation .folio-choices .btn) {
+  min-height: 35px;
+  padding: 6px 11px;
+  border: 1px solid var(--landing-border);
+  border-radius: 5px;
+  background: var(--landing-bg);
+  color: var(--landing-heading);
+  font: 500 13px/1.3 var(--landing-body-font);
+}
+.compactWorkspace :global(.talk-conversation .folio-choices .folio-primary) {
+  border-color: var(--landing-primary);
+  background: var(--landing-primary);
+  color: var(--landing-white);
+}
+
+@container (min-width: 720px) {
+  .reception .workspace {
+    grid-template-columns: minmax(0, 350fr) minmax(0, 318fr);
+  }
+  .reception .workspace:not(.compactWorkspace) {
+    min-height: min(calc(350 * var(--reference-unit)), calc(100svh - var(--reception-header) - 49 * var(--reference-unit) - 18px));
+  }
+  .reception .compactWorkspace { min-height: 400px; }
+  .workspace :global(.talk-conversation) {
+    border-top: 0;
+    border-left: 1px solid var(--landing-border);
+  }
+}
+@media (min-width: 761px) and (max-width: 980px) {
+  .reception :global(.ops-shell-sidebar) { grid-template-columns: 200px minmax(0, 1fr); }
+  .reception :global(.ops-shell-sidebar) .workspace:not(.compactWorkspace) { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .reception :global(.ops-shell-sidebar) .workspace:not(.compactWorkspace) :global(.talk-conversation) {
+    border-top: 1px solid var(--landing-border);
+    border-left: 0;
+  }
+}
+@media (max-width: 760px) {
+  .reception { --reception-padding: 16px; --reception-header: 65px; }
+  .reception :global(.ops-shell-sidebar) { grid-template-columns: minmax(0, 1fr); }
+  .reception :global(.ops-shell:not(.ops-shell-live) .ops-sidebar) {
+    position: fixed;
+    inset: 65px auto 0 0;
+    z-index: 4;
+    width: min(244px, 88vw);
+    height: auto;
+    border-right: 1px solid var(--landing-border);
+    box-shadow: 10px 0 24px rgb(48 33 22 / 12%);
+  }
+  .reception :global(.ops-sidebar .ops-nav) { display: grid; }
+  .reception .brand { margin-bottom: 20px; }
+  .reception :global(.ops-nav) :is(a, button) { min-height: 44px; }
+  .reception :global(.ops-shell:not(.ops-shell-live)) .toolbar { position: sticky; top: 0; z-index: 5; margin-bottom: 16px; }
+  .compactBrand strong { display: none; }
+  .reception .workspace { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .workspace :global(.talk-stage), .workspace :global(.talk-conversation) { padding: 19px; }
+  .workspace :global(.talk-alternatives button) { min-height: 43px; }
+  .waveformTrack { min-height: 76px; margin-top: 7px; }
+  .voiceControl { padding-top: 10px; }
+  .greeting > p:first-child { font-size: clamp(30px, 9vw, 39px); }
+  .workspace .modeControls { margin-top: 18px; }
+  .empty { padding-block: 27px 60px; }
+  .compactWorkspace .empty { padding-block: 20px 30px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .voiceControl .waveformTrack line { animation: none !important; transition: none; transform: none !important; }
+}

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { formatINR, outstanding, stayCharges } from '../lib/billing';
 import { guestInviteCode, guestInviteLink } from '../lib/pal/guest-links';
@@ -12,9 +12,21 @@ import CanonicalHotelView from './CanonicalHotelView';
 import Housekeeping from './Housekeeping';
 import type { RoomCommand } from '../lib/hotel/lifecycle';
 import { floors, occupancy, roomFloor, rooms as roomIds, vacantRoom, type FloorId } from '../lib/hotel/layout';
+import AuthShell from '../app/login/AuthShell';
+import auth from '../app/login/auth.module.css';
+import theme from '../app/landing/landing.module.css';
+import { Icon } from '../app/landing/Icon';
+import { FolioDialog } from './RoomBilling';
+import { RoomsOverview } from './RoomsOverview';
+import roomStyles from './rooms.module.css';
 
 const signInRoles = { guest: 'Guest', reception: 'Reception', worker: 'Worker' } as const;
 type SignInRole = keyof typeof signInRoles;
+const signInDescriptions: Record<SignInRole, string> = {
+  guest: 'Enter the check-in code issued by reception to access your stay.',
+  reception: "Sign in to manage your hotel's operations and guest experiences.",
+  worker: 'Sign in to manage assigned service requests and hotel operations.',
+};
 type Invite = { room: string; code: string; expiresAt?: number; guestOrigin?: string; sharedDatabase?: boolean };
 
 async function access(body: { op: string; room?: string; stayId?: string; username?: string; password?: string; code?: string; email?: string; id?: string; destination?: string; reservation?: string }) {
@@ -30,72 +42,80 @@ async function access(body: { op: string; room?: string; stayId?: string; userna
 export function GuestInviteSignIn({ hotel }: { hotel: boolean }) {
   const hash = useGuestInviteHash();
   const code = guestInviteCode(hash ?? '');
-  if (hotel && hash === null) return <main className="stay-access-shell" role="status">Opening guest sign-in…</main>;
+  if (hotel && hash === null) return <AuthShell><p role="status">Opening guest sign-in…</p></AuthShell>;
   if (hotel && code) return <StaySignIn key={code} inviteCode={code} />;
-  return <main className="stay-access-shell folio">
-    <section className="folio-card folio-flow stay-sign-in" aria-labelledby="access-title">
-      <h1 id="access-title">Guest sign-in</h1>
-      <p role="alert">{hotel ? 'This guest link is incomplete. Ask Reception for a fresh QR code or enter your check-in code.' :
+  return <AuthShell>
+    <div className={auth.intro}>
+      <h1 className={auth.heading}>Guest sign-in</h1>
+      <p className={auth.error} role="alert">{hotel ? 'This guest link is incomplete. Ask Reception for a fresh QR code or enter your check-in code.' :
         'This address is running the demo. Ask Reception for the guest sign-in address for your stay.'}</p>
-      {hotel && <Link href="/login" className="folio-link">Go to sign-in</Link>}
-    </section>
-  </main>;
+    </div>
+    {hotel && <Link href="/login" className={theme.button}>Go to sign-in</Link>}
+  </AuthShell>;
 }
 
 export function StaySignIn({ inviteCode, ended }: { inviteCode?: string; ended?: boolean } = {}) {
   const [role, setRole] = useState<SignInRole>('guest');
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState('');
+  const submitting = useRef(false);
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting.current) return;
+    submitting.current = true;
     setBusy(true);
+    setIssue('');
     const form = new FormData(event.currentTarget);
     const credential = String(form.get('credential') ?? '');
     const result = await access(role === 'guest' ? { op: 'guest-login', code: credential } :
       { op: `${role}-login`, password: credential, ...(role === 'worker' && { username: String(form.get('username')) }) });
     if (!result.error) { window.location.replace('/login'); return; }
     setIssue(result.error);
+    submitting.current = false;
     setBusy(false);
   }
 
-  return <main className="stay-access-shell folio">
-    <section className="folio-card folio-flow stay-sign-in" aria-labelledby="access-title">
-    <header className="stay-access-heading">
-      <div className="ops-brand"><span className="ops-brand-mark" aria-hidden="true">M</span>Mehmaan</div>
-      <h1 id="access-title">{signInRoles[role]} sign-in</h1>
-      {ended && <p role="status">Your guest session has ended. Use a new check-in code to sign in again.</p>}
-      {role === 'guest' && <p>{inviteCode ? 'Sign in to open the stay from this invitation.' : 'Enter the check-in code issued by Reception.'}</p>}
+  return <AuthShell>
+    <header className={auth.intro}>
+      <h1 id="access-title" className={auth.heading}>Welcome back.</h1>
+      <p id="access-description">{inviteCode ? 'Sign in to open the stay from this invitation.' : signInDescriptions[role]}</p>
+      {ended && <p className={auth.notice} role="status">Your guest session has ended. Use a new check-in code to sign in again.</p>}
     </header>
-    {!inviteCode && <div className="ops-role-switch stay-access-roles" role="group" aria-label="Sign-in role">
+    {!inviteCode && <div className={auth.roles} role="group" aria-label="Sign-in role">
       {(Object.keys(signInRoles) as SignInRole[]).map((option) =>
-        <button key={option} type="button" className="btn btn-secondary" aria-label={`${signInRoles[option]} sign-in`}
+        <button key={option} type="button" aria-label={`${signInRoles[option]} sign-in`}
           aria-pressed={role === option} disabled={busy} onClick={() => { setRole(option); setIssue(''); }}>
           {signInRoles[option]}
         </button>)}
     </div>}
-    <form className="folio-flow" key={role} onSubmit={signIn} aria-busy={busy}>
-      {role === 'worker' && <>
-        <div className="field"><label htmlFor="worker-username">Worker username</label>
-          <input className="input" id="worker-username" name="username" autoComplete="username" required maxLength={40} />
-        </div>
-      </>}
-      <div className="field"><label htmlFor="stay-credential">{role === 'guest' ? 'Check-in code' : `${signInRoles[role]} password`}</label>
-        <input className="input" id="stay-credential" name="credential" type="password" required maxLength={512}
+    <form className={auth.form} key={role} onSubmit={signIn} aria-busy={busy}
+      aria-labelledby="access-title" aria-describedby="access-description">
+      {role === 'worker' && <div className={auth.field}>
+        <label htmlFor="worker-username">Worker username</label>
+        <input id="worker-username" name="username" autoComplete="username" required maxLength={40} />
+      </div>}
+      <div className={auth.field}>
+        <label htmlFor="stay-credential">{role === 'guest' ? 'Check-in code' : `${signInRoles[role]} password`}</label>
+        <input id="stay-credential" name="credential" type="password" required maxLength={512}
+          placeholder={role === 'guest' ? 'Enter your check-in code' : undefined}
+          aria-invalid={issue ? true : undefined} aria-describedby={issue ? 'access-error' : undefined}
           defaultValue={role === 'guest' ? inviteCode : undefined} autoComplete={role === 'guest' ? 'one-time-code' : 'current-password'} />
       </div>
-      {issue && <p className="stay-form-error" role="alert">{issue}</p>}
-      <button className="btn folio-primary folio-gradient" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+      {issue && <p id="access-error" className={auth.error} role="alert">{issue}</p>}
+      <button className={`${theme.primary} ${theme.button} ${auth.submit}`} type="submit" disabled={busy}>
+        {busy ? <><span className={auth.spinner} aria-hidden="true" />Signing in…</> : <>Sign in<Icon name="arrow" /></>}
+      </button>
     </form>
-    </section>
-  </main>;
+    <p className={auth.assistance}>Need assistance? Contact {role === 'guest' ? 'reception.' : 'your administrator.'}</p>
+  </AuthShell>;
 }
 
-export function SignOut() {
+export function SignOut({ className = 'btn btn-secondary' }: { className?: string }) {
   const [issue, setIssue] = useState('');
   const [busy, setBusy] = useState(false);
   return <>
-    <button type="button" className="btn btn-secondary" disabled={busy} onClick={async () => {
+    <button type="button" className={className} disabled={busy} onClick={async () => {
       setBusy(true);
       const result = await access({ op: 'sign-out' });
       if (result.error) { setIssue(result.error); setBusy(false); }
@@ -103,6 +123,15 @@ export function SignOut() {
     }}>{busy ? 'Signing out…' : 'Sign out'}</button>
     {issue && <span role="alert">{issue}</span>}
   </>;
+}
+
+function RoomDialog({ label, onClose, children, wide = false }: {
+  label: string; onClose: () => void; children: ReactNode; wide?: boolean;
+}) {
+  return <FolioDialog label={label} onClose={onClose} closeLabel="Close"
+    className={wide ? `${roomStyles.dialog} ${roomStyles.inviteDialog}` : roomStyles.dialog}>
+    {children}
+  </FolioDialog>;
 }
 
 function GuestInvite({ room, code, expiresAt, guestOrigin, sharedDatabase, onClose }: Invite & { onClose: () => void }) {
@@ -114,7 +143,7 @@ function GuestInvite({ room, code, expiresAt, guestOrigin, sharedDatabase, onClo
   const link = url.href;
   const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
 
-  useEffect(() => { heading.current?.focus(); }, []);
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
 
   async function copy(value: string, field: HTMLInputElement | null, name: string) {
     try {
@@ -127,15 +156,13 @@ function GuestInvite({ room, code, expiresAt, guestOrigin, sharedDatabase, onClo
     }
   }
 
-  return <section className="folio-card folio-flow stay-invite" aria-labelledby="stay-invite-title">
-    <header className="stay-panel-heading"><h2 className="card-title" id="stay-invite-title" ref={heading} tabIndex={-1}>Guest access for room {room}</h2>
-      <button type="button" className="folio-link" onClick={onClose}>Close</button>
-    </header>
-    <p>The code, link, and QR all open the same one-time guest sign-in. {expiresAt ? `Expires ${new Intl.DateTimeFormat('en-IN', {
-      dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata',
-    }).format(expiresAt)} IST.` : 'Expires in 24 hours.'}</p>
-    <div className="stay-invite-body">
-      <div className="folio-flow">
+  return <RoomDialog label={`Guest access for room ${room}`} onClose={onClose} wide>
+    <div className={roomStyles.inviteBody}>
+      <div className={`folio-flow ${roomStyles.inviteInfo}`}>
+        <h2 ref={heading} tabIndex={-1}>Guest access for room {room}</h2>
+        <p>The code, link, and QR all open the same one-time guest sign-in. {expiresAt ? `Expires ${new Intl.DateTimeFormat('en-IN', {
+          dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata',
+        }).format(expiresAt)} IST.` : 'Expires in 24 hours.'}</p>
         <div className="stay-copy-row">
           <div className="field"><label htmlFor="issued-code">Guest check-in code for room {room}</label>
             <input className="input stay-token" id="issued-code" ref={codeField} value={code} readOnly onFocus={(event) => event.currentTarget.select()} />
@@ -150,14 +177,16 @@ function GuestInvite({ room, code, expiresAt, guestOrigin, sharedDatabase, onClo
         </div>
         {localOnly && <p role="status">This QR uses Reception’s address because the stay is stored locally. To issue an invite for the hosted app, open Reception there or connect both apps to the same database.</p>}
         {loopback && <p>For guests scanning from another device, open Reception using an address their phones can reach.</p>}
+        {message && <p role="status">{message}</p>}
       </div>
-      <figure className="stay-invite-qr">
-        <QRCodeSVG value={link} size={180} level="M" marginSize={4} role="img" aria-label={`Guest sign-in QR code for room ${room}`} />
+      <figure className={roomStyles.inviteQr}>
+        <div className={roomStyles.qrSurface}>
+          <QRCodeSVG value={link} size={180} level="M" marginSize={4} role="img" aria-label={`Guest sign-in QR code for room ${room}`} />
+        </div>
         <figcaption>Scan to open guest sign-in</figcaption>
       </figure>
     </div>
-    {message && <p role="status">{message}</p>}
-  </section>;
+  </RoomDialog>;
 }
 
 export function Rooms() {
@@ -176,6 +205,7 @@ export function Rooms() {
   const [floor, setFloor] = useState<FloorId | 'all'>('all');
   const [showHotel, setShowHotel] = useState(false);
   const [reservationRoom, setReservationRoom] = useState<string>();
+  const [maintenance, setMaintenance] = useState<{ room: string; release: boolean }>();
   const stays = state.billing?.stays ?? {};
   const { rooms, formerRooms } = state.roomDirectory ?? { rooms: [], formerRooms: [] };
   const available = new Set(rooms.map(stay => stay.room));
@@ -188,8 +218,14 @@ export function Rooms() {
     (floor === 'all' || roomFloor(room)?.id === floor) &&
     (filter === 'all' || Boolean(checkedOutAt) === (filter === 'vacant')));
 
-  useEffect(() => { if (checkout) checkoutHeading.current?.focus(); }, [checkout]);
-  useEffect(() => { if (issuance) emailInput.current?.focus(); }, [issuance]);
+  useEffect(() => { if (checkout) checkoutHeading.current?.focus({ preventScroll: true }); }, [checkout]);
+  useEffect(() => { if (issuance) emailInput.current?.focus({ preventScroll: true }); }, [issuance]);
+
+  function dismiss(close: () => void) {
+    if (busy) return;
+    close();
+    setIssue('');
+  }
 
   async function update(op: string, room: string, stayId?: string, email?: string, destination?: string, reservation?: string): Promise<boolean> {
     setBusy(true);
@@ -219,40 +255,38 @@ export function Rooms() {
     const response = await request({ op: 'room-operation', command });
     setBusy(false);
     if (response.error) setIssue(response.error);
-    else setReservationRoom(undefined);
+    else {
+      setReservationRoom(undefined);
+      setMaintenance(undefined);
+    }
   }
 
-  return <div className="ops-delivery-sections folio">
-    <div className="ops-stats stay-summary" aria-label="Room occupancy">
-      {[['Rooms', totals.capacity], ['Occupied', totals.occupied], ['Available', rooms.filter(stay => status[stay.room] === 'available').length], ['Occupancy', totals.percent + '%']].map(([label, count]) =>
-        <div className="ops-panel ops-stat" key={label}><div className="ops-stat-label">{label}</div><div className="ops-stat-value">{count}</div></div>)}
-    </div>
-    <section className="ops-panel stay-panel" aria-label="Manage rooms">
-    <button type="button" className="btn btn-secondary" aria-expanded={showHotel}
-      onClick={() => setShowHotel(!showHotel)}>{showHotel ? 'Hide hotel view' : 'Open hotel view'}</button>
-    {showHotel && <CanonicalHotelView status={status} onManage={room => { setFloor(roomFloor(room)!.id); setSearch(room); setFilter('all'); }} />}
-    <p role="status">{state.hotelSimulation
-      ? rooms.length ? 'Room directory synced with ROS 2.' : 'Waiting for a room list from ROS 2.'
-      : 'Room directory loaded from the hotel layout.'}</p>
-    {issue && !checkout && !issuance && <p className="stay-form-error" role="alert">{issue}</p>}
-    {notice && <p role="status">{notice}</p>}
-    </section>
+  return <div className={`folio ${roomStyles.page}`}>
+    <RoomsOverview hotelOpen={showHotel} onToggleHotel={() => setShowHotel(!showHotel)}
+      capacity={totals.capacity} occupied={totals.occupied} percent={totals.percent}
+      available={rooms.filter(stay => status[stay.room] === 'available').length} />
+    {showHotel && <div id="rooms-hotel-view" className={roomStyles.hotelView}>
+      <CanonicalHotelView status={status} onManage={room => { setFloor(roomFloor(room)!.id); setSearch(room); setFilter('all'); }} />
+    </div>}
     <Housekeeping />
-    {reservationRoom && <section className="folio-card folio-flow" aria-label={`Reserve room ${reservationRoom}`}>
+    {reservationRoom && <RoomDialog label={`Reserve room ${reservationRoom}`} onClose={() => dismiss(() => setReservationRoom(undefined))}>
       <h2>Reserve room {reservationRoom}</h2>
-      <form className="stay-actions" onSubmit={event => {
+      <form className="folio-flow" onSubmit={event => {
         event.preventDefault();
         const fields = new FormData(event.currentTarget);
         void changeRoom({ op: 'reserve', room: reservationRoom, id: crypto.randomUUID(),
           arrival: Date.parse(String(fields.get('arrival')) + '+05:30'), departure: Date.parse(String(fields.get('departure')) + '+05:30') });
       }}>
-        <label>Arrival (India time) <input className="input" name="arrival" type="datetime-local" required /></label>
-        <label>Departure (India time) <input className="input" name="departure" type="datetime-local" required /></label>
-        <button type="submit" className="btn btn-primary" disabled={busy}>Confirm reservation</button>
-        <button type="button" className="btn btn-secondary" onClick={() => setReservationRoom(undefined)}>Cancel</button>
+        <label className="field">Arrival (India time) <input className="input" name="arrival" type="datetime-local" required /></label>
+        <label className="field">Departure (India time) <input className="input" name="departure" type="datetime-local" required /></label>
+        <div className="ops-delivery-actions">
+          <button type="submit" className="btn btn-primary" disabled={busy}>Confirm reservation</button>
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => dismiss(() => setReservationRoom(undefined))}>Cancel</button>
+        </div>
+        {issue && <p className="stay-form-error" role="alert">{issue}</p>}
       </form>
-    </section>}
-    {issuance && <section className="folio-card folio-flow" aria-label={`Guest email for room ${issuance.room}`}>
+    </RoomDialog>}
+    {issuance && <RoomDialog label={`Guest email for room ${issuance.room}`} onClose={() => dismiss(() => setIssuance(undefined))}>
       <h2>{issuance.stayId ? 'Issue guest code' : 'Check in'} for room {issuance.room}</h2>
       <form className="folio-flow" onSubmit={(event) => {
         event.preventDefault();
@@ -266,39 +300,65 @@ export function Rooms() {
         </div>
         <div className="ops-delivery-actions">
           <button type="submit" className="btn btn-primary" disabled={busy || !available.has(issuance.room)}>{issuance.stayId ? 'Send new invite' : 'Check in and send email'}</button>
-          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { setIssuance(undefined); setIssue(''); }}>Cancel</button>
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => dismiss(() => setIssuance(undefined))}>Cancel</button>
         </div>
         {issue && <p className="stay-form-error" role="alert">{issue}</p>}
       </form>
-    </section>}
+    </RoomDialog>}
     {invite && <GuestInvite key={invite.code} {...invite} onClose={() => setInvite(undefined)} />}
-    {transfer && <section className="folio-card folio-flow" aria-label="Transfer guest stay">
+    {transfer && <RoomDialog label="Transfer guest stay" onClose={() => dismiss(() => setTransfer(undefined))}>
       <h2>Transfer stay from room {transfer.room}</h2>
-      <form className="stay-actions" onSubmit={event => {
+      <form className="folio-flow" onSubmit={event => {
         event.preventDefault();
         const destination = String(new FormData(event.currentTarget).get('destination'));
         void update('transfer-stay', transfer.room, transfer.stayId, undefined, destination);
       }}>
-        <label>Available destination <select className="input" name="destination" required>
+        <label className="field">Available destination <select className="input" name="destination" required>
           <option value="">Choose a room</option>
           {rooms.filter(stay => status[stay.room] === 'available' && stay.room !== transfer.room).map(stay => <option key={stay.room} value={stay.room}>{stay.room}</option>)}
         </select></label>
-        <button type="submit" className="btn btn-primary" disabled={busy}>Confirm transfer</button>
-        <button type="button" className="btn btn-secondary" onClick={() => { setTransfer(undefined); setIssue(''); }}>Cancel</button>
+        <div className="ops-delivery-actions">
+          <button type="submit" className="btn btn-primary" disabled={busy}>Confirm transfer</button>
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => dismiss(() => setTransfer(undefined))}>Cancel</button>
+        </div>
+        {issue && <p className="stay-form-error" role="alert">{issue}</p>}
       </form>
-    </section>}
-    {checkout && <section className="folio-card folio-flow" aria-label={`Confirm checkout for room ${checkout.room}`}>
+    </RoomDialog>}
+    {checkout && <RoomDialog label={`Confirm checkout for room ${checkout.room}`} onClose={() => dismiss(() => setCheckout(undefined))}>
       <h2 ref={checkoutHeading} tabIndex={-1}>Check out room {checkout.room}?</h2>
       <p>The stay’s guest access will end immediately.{checkout.email ? ` The final bill will be emailed to ${checkout.email}.` : ' This stay has no guest email.'}</p>
       <div className="ops-delivery-actions">
         <button type="button" className="btn btn-primary" disabled={busy}
           onClick={() => void update('close-stay', checkout.room, checkout.stayId)}>Confirm checkout</button>
-        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { setCheckout(undefined); setIssue(''); }}>Cancel</button>
+        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => dismiss(() => setCheckout(undefined))}>Cancel</button>
       </div>
       {issue && <p className="stay-form-error" role="alert">{issue}</p>}
-    </section>}
-    <section className="ops-panel stay-panel" aria-label="Room directory">
-      <div className="stay-actions">
+    </RoomDialog>}
+    {maintenance && <RoomDialog label={`Maintenance for room ${maintenance.room}`}
+      onClose={() => dismiss(() => setMaintenance(undefined))}>
+      <h2>{maintenance.release ? `Return room ${maintenance.room} to service?` : `Mark room ${maintenance.room} for maintenance?`}</h2>
+      <p>{maintenance.release ? 'Confirm the room has been inspected and is ready for guests.' : 'The room will be unavailable for check-in until Reception returns it to service.'}</p>
+      <div className="ops-delivery-actions">
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void changeRoom(maintenance.release
+          ? { op: 'release-maintenance', room: maintenance.room, inspected: true }
+          : { op: 'maintenance', room: maintenance.room })}>
+          {maintenance.release ? 'Confirm return to service' : 'Confirm maintenance'}
+        </button>
+        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => dismiss(() => setMaintenance(undefined))}>Cancel</button>
+      </div>
+      {issue && <p className="stay-form-error" role="alert">{issue}</p>}
+    </RoomDialog>}
+    <section className={roomStyles.directory} aria-label="Room directory">
+      <div className={roomStyles.directoryHeader}>
+        <div><h2>Room directory</h2>
+          <p role="status">{state.hotelSimulation
+            ? rooms.length ? 'Room directory synced with ROS 2.' : 'Waiting for a room list from ROS 2.'
+            : 'Room directory loaded from the hotel layout.'}</p></div>
+        {issue && !checkout && !issuance && !transfer && !reservationRoom && !maintenance &&
+          <p className="stay-form-error" role="alert">{issue}</p>}
+        {notice && <p role="status">{notice}</p>}
+      </div>
+      <div className={roomStyles.filters}>
         <div className="field"><label htmlFor="room-search">Find a room</label>
           <input className="input" id="room-search" type="search" inputMode="numeric" value={search} onChange={(event) => setSearch(event.target.value)} />
         </div>
@@ -320,36 +380,37 @@ export function Rooms() {
         const charges = stayCharges(state.billing, stay.id);
         const awaitingChoice = charges.some(({ status }) => status === 'choice');
         return <tr key={stay.room}>
-        <td>{stay.room}</td><td><span className={`tag ${stay.checkedOutAt ? 'tag-neutral' : 'tag-accent'}`}>{status[stay.room][0].toUpperCase() + status[stay.room].slice(1)}</span></td>
+        <td>{stay.room}</td><td><span className={roomStyles.roomStatus} data-room-state={status[stay.room]}>{status[stay.room][0].toUpperCase() + status[stay.room].slice(1)}</span></td>
         <td>{!available.has(stay.room) ? 'Unavailable' : state.hotelSimulation ? 'Reported by ROS 2' : 'In hotel layout'}</td>
-        <td>{stay.checkedOutAt ? '—' : <>
+        <td className={roomStyles.balance}>{stay.checkedOutAt ? '—' : <>
           <Link className="folio-link" href={`?tab=accounting&ledgerRoom=${encodeURIComponent(stay.room)}`}
             aria-label={`Open room ${stay.room} account`}>{formatINR(outstanding(charges))}</Link>
           {awaitingChoice && <small className="ops-record-meta">Payment choice pending</small>}
         </>}</td>
         <td>{stay.checkedOutAt ? <div className="ops-delivery-actions">
           {available.has(stay.room) && status[stay.room] === 'available' && <>
-            <button type="button" className="btn btn-secondary" disabled={busy}
+            <button type="button" className="btn btn-primary" disabled={busy}
               onClick={() => { setIssue(''); setCheckout(undefined); setIssuance({ room: stay.room }); }}>Check in</button>
-            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setReservationRoom(stay.room)}>Reserve</button>
-            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void changeRoom({ op: 'maintenance', room: stay.room })}>Mark maintenance</button>
+            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { setIssue(''); setReservationRoom(stay.room); }}>Reserve</button>
+            <button type="button" className={`btn btn-secondary ${roomStyles.warning}`} disabled={busy}
+              onClick={() => { setIssue(''); setMaintenance({ room: stay.room, release: false }); }}>Mark maintenance</button>
           </>}
           {status[stay.room] === 'maintenance' && <button type="button" className="btn btn-secondary" disabled={busy}
-            onClick={() => void changeRoom({ op: 'release-maintenance', room: stay.room, inspected: true })}>Confirm return to service</button>}
+            onClick={() => { setIssue(''); setMaintenance({ room: stay.room, release: true }); }}>Confirm return to service</button>}
           {roomOperations?.reservations.filter(booking => booking.room === stay.room && booking.status === 'booked').map(booking =>
             <div className="stay-actions" key={booking.id}>
               <span>{new Date(booking.arrival).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} to {new Date(booking.departure).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</span>
-              <button type="button" className="btn btn-secondary" disabled={busy || !available.has(stay.room) || status[stay.room] !== 'reserved'}
-                onClick={() => setIssuance({ room: stay.room, reservation: booking.id })}>Check in reservation</button>
+              <button type="button" className="btn btn-primary" disabled={busy || !available.has(stay.room) || status[stay.room] !== 'reserved'}
+                onClick={() => { setIssue(''); setIssuance({ room: stay.room, reservation: booking.id }); }}>Check in reservation</button>
               <button type="button" className="btn btn-secondary" disabled={busy}
                 onClick={() => void changeRoom({ op: 'cancel-reservation', id: booking.id })}>Cancel reservation</button>
             </div>)}
         </div> : <>
-          <div className="ops-delivery-actions">{available.has(stay.room) && <button type="button" className="btn btn-secondary" disabled={busy}
+          <div className="ops-delivery-actions">{available.has(stay.room) && <button type="button" className="btn btn-primary" disabled={busy}
             onClick={() => { setIssue(''); setCheckout(undefined); setIssuance({ room: stay.room, stayId: stay.id, email: stay.guestEmail }); }}>Issue guest code</button>}{' '}
           <button type="button" className="btn btn-secondary" disabled={busy}
             onClick={() => { setIssue(''); setCheckout(undefined); setIssuance(undefined); setTransfer({ room: stay.room, stayId: stay.id }); }}>Transfer stay</button>{' '}
-          <button type="button" className="btn btn-secondary" disabled={busy}
+          <button type="button" className={`btn btn-secondary ${roomStyles.warning}`} disabled={busy}
             onClick={() => { setIssue(''); setIssuance(undefined); setCheckout({ room: stay.room, stayId: stay.id, email: stay.guestEmail }); }}>Check out</button></div>
         </>}</td>
         </tr>;

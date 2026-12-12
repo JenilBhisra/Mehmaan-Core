@@ -192,8 +192,10 @@ try {
     await qr.waitFor();
     const pattern = await qr.locator('path').last().getAttribute('d');
     assert.ok(pattern, 'The guest QR code should have a rendered pattern');
-    return { code: await reception.getByLabel(`Guest check-in code for room ${room}`).inputValue(),
+    const invite = { code: await reception.getByLabel(`Guest check-in code for room ${room}`).inputValue(),
       link: await reception.getByLabel('Guest sign-in link').inputValue(), pattern };
+    await button(reception, 'Close').click();
+    return invite;
   }
   const checkInGuests = async () => [await checkIn(familyRoom), await checkIn('101')];
   const [guestInvite, neighborInvite] = familyJourney ? await withTestBridge(checkInGuests) : await checkInGuests();
@@ -501,7 +503,7 @@ try {
     await button(reception.getByRole('row').filter({ has: reception.getByRole('cell', { name: familyRoom, exact: true }) }), 'Check out').click();
     await button(reception, 'Confirm checkout').click();
   }
-  await heading(guest, 'Guest sign-in').waitFor();
+  await heading(guest, 'Welcome back.').waitFor();
   if (familyJourney) {
     const closed = (await api(reception)).state;
     assert.ok(closed.billing.stays[familyRoom].checkedOutAt);
@@ -563,12 +565,14 @@ try {
     await button(room101, 'Issue guest code').click();
     await button(reception, 'Send new invite').click();
     await reception.getByRole('img', { name: 'Guest sign-in QR code for room 101', exact: true }).waitFor();
-    return reception.getByLabel('Guest sign-in link').inputValue();
+    const inviteLink = await reception.getByLabel('Guest sign-in link').inputValue();
+    await button(reception, 'Close').click();
+    return inviteLink;
   }
   const room101Link = familyJourney ? await withTestBridge(reissueNeighborInvite) : await reissueNeighborInvite();
   assert.equal((await api(guest)).actor.room, familyRoom);
   await guest.goto(room101Link);
-  await heading(guest, 'Guest sign-in').waitFor();
+  await heading(guest, 'Welcome back.').waitFor();
   await button(guest, 'Sign in').click();
   await link(guest, 'My Fleet').click();
   if (familyJourney) await button(guest, 'Recorded delivery').click();
@@ -581,7 +585,7 @@ try {
   const legacyLink = new URL('/', room101Link);
   legacyLink.hash = new URL(room101Link).hash;
   await guest.goto(legacyLink.href);
-  await heading(guest, 'Guest sign-in').waitFor();
+  await heading(guest, 'Welcome back.').waitFor();
   assert.equal(await link(guest, 'My Fleet').count(), 0);
   await link(reception, 'Fleet').click();
   if (familyJourney) await button(reception, 'Recorded delivery').click();

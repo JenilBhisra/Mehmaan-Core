@@ -1,0 +1,272 @@
+.page {
+  --rooms-serif: Georgia, "Times New Roman", serif;
+  --rooms-mint: color-mix(in srgb, var(--landing-mint) 23%, var(--landing-bg));
+  --rooms-hover: color-mix(in srgb, var(--landing-mint) 12%, var(--landing-bg));
+  --rooms-beige: color-mix(in srgb, var(--landing-primary) 6%, var(--landing-surface));
+  --rooms-inset: clamp(16px, 2.05vw, 34px);
+  display: grid;
+  gap: 16px;
+  padding-bottom: clamp(75px, 10vw, 142px);
+  background: var(--landing-bottom-glow) center bottom / 100% 290px no-repeat;
+}
+
+.page :is(h1, h2) {
+  color: var(--landing-heading);
+  font-family: var(--rooms-serif);
+  font-weight: 400;
+  line-height: 1.14;
+  letter-spacing: -.025em;
+}
+.page h2 { font-size: clamp(21px, 1.85vw, 27px); }
+.page :is(button, input, select, label, table, meter) { font-family: var(--landing-body-font); }
+.page :is(input, select):focus-visible {
+  outline: 2px solid var(--landing-teal);
+  outline-offset: 1px;
+  border-color: var(--landing-deep-blue);
+}
+
+.overview,
+.hotelView,
+.directory,
+.page > :global(.stay-panel) {
+  min-width: 0;
+  border: 1px solid var(--landing-border);
+  border-radius: 0;
+  background-color: var(--landing-bg);
+  box-shadow: none;
+}
+.overviewHeader {
+  display: grid;
+  grid-template: "title action" auto "description action" auto / minmax(0, 1fr) auto;
+  align-content: center;
+  gap: 5px 14px;
+  min-height: 100px;
+  padding: 13px var(--rooms-inset);
+  background: var(--reception-overview-accent);
+}
+.overviewHeader h1 { grid-area: title; margin: 0; font-size: 38px; line-height: 1.05; }
+.overviewHeader p { grid-area: description; font-size: 14px; }
+.inviteQr {
+  background: var(--landing-blue) url("./maya-background.svg") center / 100% 100% no-repeat;
+}
+.openHotel {
+  grid-area: action;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 13px;
+  border: 1px solid var(--landing-primary);
+  border-radius: 6px;
+  background: var(--landing-primary);
+  color: var(--landing-white);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.openHotel:hover { background: var(--landing-primary-hover); }
+.hotelView { padding: 15px var(--rooms-inset); }
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  border-top: 1px solid var(--landing-border);
+}
+.metrics > div {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto;
+  align-content: center;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+  min-height: 88px;
+  padding: 10px var(--rooms-inset) 17px;
+}
+.metrics > div + div { border-inline-start: 1px solid var(--landing-border); }
+.metrics > div:nth-child(3) {
+  background: color-mix(in srgb, var(--landing-mint) 9%, var(--landing-bg));
+}
+.metrics > div:nth-child(4) {
+  background: color-mix(in srgb, var(--landing-teal) 7%, var(--landing-bg));
+}
+.metrics dt { grid-row: 2; color: var(--landing-text); font-size: 12px; }
+.metrics dd {
+  grid-row: 1;
+  margin: 0;
+  color: var(--landing-heading);
+  font: 400 30px/1 var(--rooms-serif);
+  letter-spacing: -.035em;
+}
+.metrics meter {
+  position: absolute;
+  inset-inline-start: var(--rooms-inset);
+  bottom: 9px;
+  width: min(calc(100% - 2 * var(--rooms-inset)), 92px);
+  height: 4px;
+  border: 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--landing-teal) 18%, var(--landing-bg));
+  appearance: none;
+}
+.metrics meter::-webkit-meter-bar { border: 0; background: transparent; }
+.metrics meter::-webkit-meter-optimum-value { background: var(--landing-teal); }
+.metrics meter::-moz-meter-bar { background: var(--landing-teal); }
+
+.page > :global(.stay-panel) { padding: 11px var(--rooms-inset); }
+.page > :global(section[aria-label="Housekeeping queue"]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px clamp(16px, 2.3vw, 34px);
+  background: var(--rooms-hover);
+}
+.page > :global(section[aria-label="Housekeeping queue"]) h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.page > :global(section[aria-label="Housekeeping queue"]) h2 svg { color: var(--landing-blue); }
+.page > :global(section[aria-label="Housekeeping queue"]) ul {
+  display: grid;
+  gap: 5px;
+  flex: 1 0 min(100%, 320px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.page > :global(section[aria-label="Housekeeping queue"]) li { align-items: center; justify-content: space-between; }
+.page [data-task-status] {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: 3px;
+  color: var(--landing-deep-blue);
+  font-size: 12px;
+}
+.page [data-task-status="pending"] { color: var(--landing-text); }
+.page [data-task-status="cleaned"] { color: #245f48; }
+.page [data-task-status] svg { color: var(--landing-success); }
+
+.directoryHeader, .filters { padding-inline: var(--rooms-inset); }
+.directoryHeader { padding-block: 11px 6px; }
+.directoryHeader h2 + p { margin-top: 4px; font-size: 13px; }
+.directoryHeader > p { margin-top: 8px; }
+.filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 780px;
+  padding-block: 4px 13px;
+}
+.filters > div { min-width: 0; gap: 3px; }
+.filters label { color: var(--landing-text); font-size: 12px; }
+.page :global(.input), .page :global(.btn) {
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 400;
+}
+.page :global(.input) { min-width: 0; background: var(--landing-bg); }
+.page :global(.btn-secondary) { color: var(--landing-heading); }
+.directory :global(.table) {
+  min-width: 650px;
+  background: var(--landing-bg);
+  color: var(--landing-heading);
+}
+.directory thead th {
+  padding-block: 9px;
+  border-block: 1px solid var(--landing-border);
+  background: var(--landing-surface);
+  color: var(--landing-text);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: .055em;
+  text-transform: uppercase;
+}
+.directory tbody :is(th, td) {
+  height: 55px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--landing-border);
+  vertical-align: middle;
+}
+.directory :is(th, td):first-child { padding-inline-start: var(--rooms-inset); }
+.directory :is(th, td):last-child { padding-inline-end: var(--rooms-inset); }
+.directory tbody td:first-child { font-weight: 500; }
+.directory tbody tr:last-child :is(th, td) { border-bottom: 0; }
+.directory tbody tr:hover { background: var(--rooms-hover); }
+.directory th:nth-child(4), .balance { text-align: right; }
+.balance { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.balance + td, .directory th:last-child { padding-inline-start: clamp(12px, 2vw, 26px); }
+.directory :global(.ops-delivery-actions) { gap: 5px; }
+.roomStatus {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  border-radius: 4px;
+  padding: 2px 7px;
+  font-size: 12px;
+  color: var(--landing-heading);
+  background: var(--rooms-beige);
+}
+.roomStatus[data-room-state="available"] { background: var(--rooms-mint); color: #245f48; }
+.roomStatus[data-room-state="reserved"] { background: #f3ead7; color: #724d21; }
+.roomStatus[data-room-state="maintenance"] { background: #f6e6e0; color: #82392e; }
+.roomStatus[data-room-state="cleaning"] { background: #e0f0ee; color: #215b62; }
+.page .warning { color: #82392e; }
+.page .warning:hover { background: #f6e6e0; }
+
+.page .dialog:global(.folio-dialog) {
+  width: min(calc(100% - 24px), 460px);
+  padding: 27px 20px 20px;
+  border: 1px solid var(--landing-border);
+  border-radius: 7px;
+  background: var(--landing-bg);
+  box-shadow: 0 8px 24px rgb(48 33 22 / 12%);
+}
+.dialog::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 6px;
+  background: var(--landing-teal) url("./maya-background.svg") left center / 150% 100% no-repeat;
+}
+.dialog[open] { display: grid; gap: 14px; }
+.dialog :global(.folio-close) { z-index: 1; }
+.dialog :global(.field) { color: var(--landing-heading); }
+.page .inviteDialog:global(.folio-dialog) { width: min(calc(100% - 24px), 750px); padding: 6px 0 0; }
+.inviteBody { display: grid; grid-template-columns: minmax(0, 57fr) minmax(0, 43fr); }
+.inviteInfo { min-width: 0; padding: 22px 20px; }
+.inviteInfo p, .inviteQr figcaption { font-size: 13px; }
+.inviteQr {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 11px;
+  margin: 0;
+  padding: 24px 13px;
+}
+.qrSurface { padding: 7px; background: var(--landing-white); }
+.qrSurface svg { display: block; max-width: 100%; height: auto; }
+.inviteQr figcaption { padding: 4px 9px; background: var(--landing-bg); color: var(--landing-heading); }
+.inviteDialog :global(.folio-close) { background: var(--landing-bg); }
+
+@media (max-width: 760px) {
+  .page { gap: 12px; }
+  .overviewHeader { grid-template-areas: "title action" "description description"; }
+  .overviewHeader h1 { font-size: 36px; }
+  .overviewHeader p { font-size: 13px; }
+  .metrics { --rooms-inset: clamp(6px, 2vw, 12px); }
+  .metrics > div { min-height: 80px; }
+  .metrics dd { font-size: 28px; }
+  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filters > :first-child { grid-column: 1 / -1; }
+  .directory :is(th, td):first-child { position: sticky; left: 0; }
+  .directory tbody td:first-child { background: var(--landing-bg); }
+  .directory tbody tr:hover td:first-child { background: var(--rooms-hover); }
+  .inviteBody { grid-template-columns: minmax(0, 1fr); }
+  .page .inviteDialog:global(.folio-dialog) { max-height: calc(100dvh - 24px); }
+}

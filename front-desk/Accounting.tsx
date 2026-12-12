@@ -1,11 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { accountingStatus, accountingStays, paymentTotal, remainingAfterCash, type AccountingStay } from '../lib/accounting';
 import { currentStay, formatINR, type Charge } from '../lib/billing';
 import { displayOrderItems } from '../lib/order-details';
 import { orderStatus, useStore } from '../lib/store';
 import { ChargeStatus, ConfirmCashButton, orderRef, paymentLabel, timestamp } from './RoomBilling';
+import theme from '../app/landing/landing.module.css';
+import styles from './accounting.module.css';
 
 const money = formatINR;
 const filters = ['All statuses', 'Outstanding', 'Awaiting cash confirmation', 'Settled'] as const;
@@ -28,33 +30,39 @@ function chargeItems(charge: Charge) {
 
 function StayStatus({ row }: { row: AccountingStay }) {
   const status = accountingStatus(row);
-  const tone = status === 'Settled' ? 'paid' : status === 'Payment status unknown' ? 'void' : 'choice';
-  return <span className={`folio-status folio-status-${tone}`}>{status}</span>;
+  return <span className={styles.status} data-status={status}>{status}</span>;
 }
 
 function StayDetail({ row, onClose }: { row: AccountingStay; onClose: () => void }) {
   const { state, request, localDemo } = useStore();
   const [notice, setNotice] = useState('');
   const [opening, setOpening] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus(); }, []);
   const chargesByOrder = new Map(row.charges.map((charge) => [charge.orderId, charge]));
   const chargesById = new Map(row.charges.map((charge) => [charge.id, charge]));
-  return <section className="folio-card accounting-detail" aria-label={`Accounting detail for room ${row.stay.room}`}>
-    <header className="accounting-detail-head">
+  return <section className={`${styles.panel} ${styles.ledger}`} aria-label={`Accounting detail for room ${row.stay.room}`}>
+    <header className={styles.ledgerHeader}>
       <div>
-        <h2>Room {row.stay.room}</h2>
+        <h2 tabIndex={-1} ref={heading}>Room {row.stay.room}</h2>
+        <small title={row.stay.id}>Stay {orderRef(row.stay.id)}</small>
         <small>{stayDescription(row)}</small>
         {row.stay.openedAt && row.stay.checkedOutAt && <small>Checked out {showTime(row.stay.checkedOutAt)}</small>}
         {!row.current && !row.stay.checkedOutAt && <small>Previous stay · checkout date unavailable</small>}
       </div>
-      <button type="button" className="folio-link" onClick={onClose}>Back to stays</button>
+      <button type="button" className={styles.secondaryButton} onClick={onClose}>Back to stays</button>
     </header>
-    <div className="accounting-due">
-      <span>Remaining due</span>
-      <strong aria-live="polite">{money(row.due)}</strong>
-      <StayStatus row={row} />
-    </div>
+    <section className={styles.breakdown} aria-label="Charges and payment summary">
+      <dl className={styles.paymentFigures}>
+        <div><dt>Total charges</dt><dd>{money(row.totalCharges)}</dd></div>
+        <div><dt>Paid online</dt><dd>{money(row.paidOnline)}</dd></div>
+        <div><dt>Confirmed cash</dt><dd>{money(row.confirmedCash)}</dd></div>
+        <div className={styles.due}><dt>Remaining due</dt><dd aria-live="polite">{money(row.due)}</dd></div>
+      </dl>
+      <div className={styles.ledgerStatus}><StayStatus row={row} /></div>
+    </section>
     {localDemo && row.stay.checkedOutAt && currentStay(state.billing, row.stay.room).id === row.stay.id &&
-      <form className="folio-flow" onSubmit={async (event) => {
+      <form className={styles.block} onSubmit={async (event) => {
         event.preventDefault();
         if (opening) return;
         setOpening(true);
@@ -68,18 +76,18 @@ function StayDetail({ row, onClose }: { row: AccountingStay; onClose: () => void
         <button type="submit" className="btn folio-primary" disabled={opening}>Open next stay</button>
       </form>}
 
-    {row.pendingCash.length > 0 && <section className="accounting-block" aria-label="Pending cash">
+    {row.pendingCash.length > 0 && <section className={styles.block} aria-label="Pending cash">
       <h3>Pending cash</h3>
-      {row.pendingCash.map((request) => <div className="accounting-cash" key={request.id}>
+      {row.pendingCash.map((request) => <div className={styles.cash} key={request.id}>
         <strong>{money(request.amountPaise)} requested</strong>
         <small>{showTime(request.createdAt)}</small>
         <span>{money(remainingAfterCash(row, request))} will remain due after confirmation.</span>
         <ConfirmCashButton attempt={request} onConfirmed={() => setNotice(`Confirmed ${money(request.amountPaise)} cash.`)} />
       </div>)}
     </section>}
-    {notice && <p role="status">{notice}</p>}
+    {notice && <p className={styles.notice} role="status">{notice}</p>}
 
-    {row.choices.length > 0 && <section className="accounting-block">
+    {row.choices.length > 0 && <section className={styles.block}>
       <h3>Awaiting a payment choice</h3>
       <p>These orders block checkout until the guest chooses how to pay.</p>
       <ul className="folio-ledger">{row.choices.map((charge) => <li className="folio-line" key={charge.id}>
@@ -88,7 +96,7 @@ function StayDetail({ row, onClose }: { row: AccountingStay; onClose: () => void
       </li>)}</ul>
     </section>}
 
-    <section className="accounting-block">
+    <section className={styles.block}>
       <h3>Order history</h3>
       {row.orders.length ? <ul className="folio-ledger">{row.orders.map((order) => {
         const charge = chargesByOrder.get(order.id);
@@ -97,7 +105,7 @@ function StayDetail({ row, onClose }: { row: AccountingStay; onClose: () => void
           <div>
             <strong>{charge ? chargeItems(charge) : displayOrderItems(order)}</strong>
             <small title={order.id}>Order {orderRef(order.id)} · {showTime(order.createdAt)}</small>
-            <div className="accounting-labels">
+            <div className={styles.entryLabels}>
               {charge ? <ChargeStatus charge={charge} billing={state.billing} /> :
                 <span className="folio-status">{order.stayId && order.total === 0 ? 'Complimentary' : 'Payment status unknown'}</span>}
               {paid && <small>{paid.purpose === 'order' ? 'Paid at order' : 'Room bill settlement'}</small>}
@@ -109,14 +117,14 @@ function StayDetail({ row, onClose }: { row: AccountingStay; onClose: () => void
       })}</ul> : <p>No orders for this stay.</p>}
     </section>
 
-    <section className="accounting-block">
+    <section className={styles.block}>
       <h3>Payment history</h3>
       {row.payments.length ? <ul className="folio-ledger">{row.payments.map((payment) => <li className="folio-line" key={payment.id}>
         <div>
           <strong>{paymentLabel(payment.method)}</strong>
           <small>{showTime(payment.paidAt ?? payment.createdAt)}</small>
           <small className="folio-reference">Receipt {payment.receipt ?? 'unavailable'}</small>
-          <div className="accounting-coverage">
+          <div className={styles.coverage}>
             {payment.chargeIds.map((id) => {
               const charge = chargesById.get(id);
               return charge && <small key={id} title={charge.orderId}>
@@ -138,6 +146,8 @@ export default function Accounting({ initialRoom = '' }: { initialRoom?: string 
   const [query, setQuery] = useState(initialRoom);
   const [filter, setFilter] = useState<Filter>('All statuses');
   const [selectedId, setSelectedId] = useState('');
+  const roomInput = useRef<HTMLInputElement>(null);
+  const selectedButton = useRef<HTMLButtonElement>(null);
   const scoped = accountingStays(state).filter(({ current, stay }) =>
     current === (scope === 'current') && (localDemo || stay.openedAt));
   const rows = scoped.filter((row) => row.stay.room.includes(query.trim()) && (
@@ -155,27 +165,33 @@ export default function Accounting({ initialRoom = '' }: { initialRoom?: string 
     ? 'All current stays are settled or have no posted balance.'
     : 'No stays match the selected filters.';
 
-  return <div className="folio accounting">
-    <dl className="accounting-totals" aria-label="Accounting totals">
-      {totals.map(([label, amount]) => <div className="folio-card" key={label}>
-        <dt>{label}</dt><dd>{money(amount)}</dd>
-        {label === 'Pending cash' && <small>Already included in outstanding</small>}
-      </div>)}
-    </dl>
-    <div className={`accounting-split${selected ? ' has-detail' : ''}`}>
-      <section className="folio-card accounting-rooms" aria-label="Stay balances">
-        <h2>Stay balances</h2>
-        <div className="accounting-filters">
-          <div className="field">
+  return <div className={`${theme.theme} ${styles.page}`}>
+    <section className={styles.panel} aria-labelledby="accounting-heading">
+      <header className={styles.overview}>
+        <h1 id="accounting-heading">Accounting</h1>
+        <p>Track stay balances, payment status and outstanding dues.</p>
+      </header>
+      <dl className={styles.totals} aria-label="Accounting totals">
+        {totals.map(([label, amount]) => <div key={label}>
+          <dt>{label}</dt><dd>{money(amount)}</dd>
+          {label === 'Pending cash' && <small>Already included in outstanding</small>}
+        </div>)}
+      </dl>
+    </section>
+    <div className={styles.workspace}>
+      <section className={styles.panel} aria-labelledby="accounting-balances">
+        <header className={styles.balancesHeading}><h2 id="accounting-balances">Stay balances</h2></header>
+        <div className={styles.filters}>
+          <div>
             <label htmlFor="accounting-room">Find a room</label>
-            <input className="input" id="accounting-room" type="search" inputMode="numeric" value={query} onChange={(event) => {
+            <input id="accounting-room" ref={roomInput} type="search" inputMode="numeric" value={query} onChange={(event) => {
               setQuery(event.target.value);
               setSelectedId('');
             }} />
           </div>
-          <div className="field">
+          <div>
             <label htmlFor="accounting-scope">Stays</label>
-            <select className="input" id="accounting-scope" value={scope} onChange={(event) => {
+            <select id="accounting-scope" value={scope} onChange={(event) => {
               setScope(event.target.value === 'past' ? 'past' : 'current');
               setSelectedId('');
             }}>
@@ -183,9 +199,9 @@ export default function Accounting({ initialRoom = '' }: { initialRoom?: string 
               <option value="past">Checked-out stays</option>
             </select>
           </div>
-          <div className="field">
+          <div>
             <label htmlFor="accounting-status">Payment status</label>
-            <select className="input" id="accounting-status" value={filter} onChange={(event) => {
+            <select id="accounting-status" value={filter} onChange={(event) => {
               const value = event.target.value;
               setFilter(filters.find((option) => option === value) ?? 'All statuses');
             }}>
@@ -193,38 +209,37 @@ export default function Accounting({ initialRoom = '' }: { initialRoom?: string 
             </select>
           </div>
         </div>
-        {rows.length ? <>
-          <div className="ops-table accounting-table">
-            <table className="table">
-              <thead><tr><th>Room / stay</th><th>Total charges</th><th>Paid online</th><th>Confirmed cash</th><th>Remaining due</th><th>Status</th></tr></thead>
-              <tbody>{rows.map((row) => <tr key={row.stay.id} data-current={row.stay.id === selectedId}>
-                <td>
-                  <button type="button" className="folio-link" aria-pressed={row.stay.id === selectedId}
-                    onClick={() => setSelectedId(row.stay.id)}>Room {row.stay.room}</button>
+        {rows.length ?
+          <div className={styles.tableScroll} tabIndex={0} role="region" aria-label="Stay balance table">
+            <table className={styles.table} aria-labelledby="accounting-balances" role="table">
+              <thead role="rowgroup"><tr role="row"><th scope="col">Room / stay</th><th scope="col">Total charges</th><th scope="col">Paid online</th><th scope="col">Confirmed cash</th><th scope="col">Remaining due</th><th scope="col">Status</th></tr></thead>
+              <tbody role="rowgroup">{rows.map((row) => <tr role="row" key={row.stay.id} data-current={row.stay.id === selectedId}>
+                <th scope="row" role="rowheader">
+                  <button type="button" className={styles.roomButton} aria-pressed={row.stay.id === selectedId}
+                    onClick={(event) => {
+                      selectedButton.current = event.currentTarget;
+                      setSelectedId(row.stay.id);
+                    }}>Room {row.stay.room}</button>
                   <small>{stayDescription(row)}</small>
                   <small title={row.stay.id}>Stay {orderRef(row.stay.id)}</small>
-                </td>
-                <td>{money(row.totalCharges)}</td><td>{money(row.paidOnline)}</td><td>{money(row.confirmedCash)}</td>
-                <td><strong>{money(row.due)}</strong></td><td><StayStatus row={row} /></td>
+                </th>
+                <td role="cell"><span className={styles.mobileLabel} aria-hidden="true">Total charges</span>{money(row.totalCharges)}</td>
+                <td role="cell"><span className={styles.mobileLabel} aria-hidden="true">Paid online</span>{money(row.paidOnline)}</td>
+                <td role="cell"><span className={styles.mobileLabel} aria-hidden="true">Confirmed cash</span>{money(row.confirmedCash)}</td>
+                <td role="cell"><span className={styles.mobileLabel} aria-hidden="true">Remaining due</span><strong>{money(row.due)}</strong></td>
+                <td role="cell"><StayStatus row={row} /></td>
               </tr>)}</tbody>
             </table>
           </div>
-          <div className="accounting-cards">
-            {rows.map((row) => <button className="accounting-room-card" type="button" key={row.stay.id}
-              onClick={() => setSelectedId(row.stay.id)}>
-              <span><strong>Room {row.stay.room}</strong><small>{stayDescription(row)}</small><StayStatus row={row} /></span>
-              <span><small>Remaining due</small><strong>{money(row.due)}</strong></span>
-              <span className="accounting-card-figures">
-                <small>Charges <b>{money(row.totalCharges)}</b></small>
-                <small>Online <b>{money(row.paidOnline)}</b></small>
-                <small>Cash <b>{money(row.confirmedCash)}</b></small>
-              </span>
-            </button>)}
-          </div>
-        </> : <p className="accounting-empty">{empty}</p>}
+          : <p className={styles.empty} role="status">{empty}</p>}
       </section>
-      {selected ? <StayDetail key={selected.stay.id} row={selected} onClose={() => setSelectedId('')} /> :
-        <aside className="folio-card accounting-intro"><p>Select a stay to open its ledger.</p></aside>}
+      {selected ? <StayDetail key={selected.stay.id} row={selected} onClose={() => {
+        setSelectedId('');
+        (selectedButton.current?.isConnected ? selectedButton.current : roomInput.current)?.focus();
+      }} /> : <section className={`${styles.panel} ${styles.ledgerEmpty}`} aria-labelledby="accounting-empty-ledger">
+        <h2 id="accounting-empty-ledger">Select a stay</h2>
+        <p>Choose a room to open its ledger.</p>
+      </section>}
     </div>
   </div>;
 }

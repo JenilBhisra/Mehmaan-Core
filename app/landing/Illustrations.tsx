@@ -1,9 +1,6 @@
 import styles from './landing.module.css';
 import { Icon } from './Icon';
-
-export function BrandMark() {
-  return <span className={styles.mark} aria-hidden="true">M</span>;
-}
+import { BrandMark } from './SharedVisuals';
 
 export function UnderstandIllustration() {
   return <div className={styles.understand}>
