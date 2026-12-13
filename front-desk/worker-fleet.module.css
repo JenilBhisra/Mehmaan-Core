@@ -1,0 +1,52 @@
+.exceptions, .empty {
+  --fleet-inset: clamp(16px, 2.05vw, 26px);
+  margin: 16px 0 0;
+  border: 1px solid var(--landing-border);
+  background: var(--landing-bg);
+  color: var(--landing-heading);
+  font: 13px/1.45 var(--landing-body-font);
+}
+.exceptions header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 12px var(--fleet-inset);
+}
+.exceptions h2 { margin: 0; font: 400 25px/1.1 Georgia, "Times New Roman", serif; }
+.exceptions header span {
+  min-width: 20px;
+  padding: 1px 5px;
+  border: 1px solid var(--landing-border);
+  border-radius: 4px;
+  background: var(--landing-surface);
+  color: var(--landing-text);
+  text-align: center;
+  font-size: 11px;
+}
+.exception {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 11px var(--fleet-inset);
+  border-top: 1px solid var(--landing-border);
+}
+.exception:focus { outline: 2px solid var(--landing-teal); outline-offset: -2px; }
+.description { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.description h3 { margin: 0; font: 600 13px/1.4 var(--landing-body-font); }
+.description p { flex-basis: 100%; margin: 0; color: var(--landing-text); font-size: 12px; }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.actions button { min-height: 34px; padding-inline: 10px; border-radius: 5px; }
+.actions button:disabled { opacity: .55; cursor: wait; }
+.actions button:focus-visible { outline: 2px solid var(--landing-teal); outline-offset: 2px; }
+.exception > p { flex-basis: 100%; margin: 0; color: #883a31; }
+.empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px var(--fleet-inset);
+  background: color-mix(in srgb, var(--landing-mint) 15%, var(--landing-bg));
+}
+.empty svg { flex: none; color: var(--landing-success); }

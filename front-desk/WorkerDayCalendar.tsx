@@ -1,6 +1,8 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import theme from '../app/landing/landing.module.css';
+import styles from './worker-day.module.css';
 import { businessDate, dateOffset } from '../lib/workforce';
 import type { WorkerView } from './useWorkforce';
 
@@ -17,6 +19,14 @@ type Props = {
   select: (date: string) => void; setPage: (page: number) => void;
   navigate: (tab: string, id?: string) => void; children: ReactNode;
 };
+export type WorkerDaySelection = Pick<Props, 'selected' | 'page' | 'error' | 'select' | 'setPage'>;
+
+function MonthArrow({ next = false }: { next?: boolean }) {
+  return <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+    strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={next ? 'm6 4 4 4-4 4' : 'm10 4-4 4 4 4'} />
+  </svg>;
+}
 
 function CalendarGrid({ today, selected, monthData, select }: {
   today: string; selected: string; monthData?: Calendar['days']; select: Props['select'];
@@ -33,11 +43,11 @@ function CalendarGrid({ today, selected, monthData, select }: {
     const first = target.toISOString().slice(0, 10);
     select(first.slice(0, 7) === today.slice(0, 7) ? today : dateOffset(first, Math.min(day, length) - 1));
   }
-  return <section className="ops-panel worker-calendar" aria-label="Work calendar">
+  return <section className={`worker-calendar ${theme.heroGradient} ${styles.calendar}`} aria-label="Work calendar">
     <div className="worker-calendar-header">
-      <button type="button" aria-label="Previous month" disabled={selected.startsWith('1900-01')} onClick={() => moveMonth(-1)}>‹</button>
+      <button type="button" aria-label="Previous month" disabled={selected.startsWith('1900-01')} onClick={() => moveMonth(-1)}><MonthArrow /></button>
       <h2 aria-live="polite">{name}</h2>
-      <button type="button" aria-label="Next month" disabled={selected.startsWith('9998-12')} onClick={() => moveMonth(1)}>›</button>
+      <button type="button" aria-label="Next month" disabled={selected.startsWith('9998-12')} onClick={() => moveMonth(1)}><MonthArrow next /></button>
     </div>
     <button type="button" className="worker-calendar-today" onClick={() => select(today)}>Today</button>
     <div className="worker-calendar-grid">
@@ -62,7 +72,36 @@ function CalendarGrid({ today, selected, monthData, select }: {
   </section>;
 }
 
-const activityIcons: Record<string, string> = { Guest: '↗', Reception: '✉', Shift: '◷', Deadline: '!', Issue: '!' };
+function RecentActivity({ data, current, now, zone, page, setPage, navigate, loadMessage }: {
+  data?: Calendar; current: boolean; now: number; zone: string; page: number;
+  setPage: Props['setPage']; navigate: Props['navigate']; loadMessage: string;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const entries = data?.activity ?? [];
+  return <section className={styles.panel} aria-labelledby="worker-activity-heading">
+    <h2 id="worker-activity-heading">Recent Activity</h2>
+    {!data ? <p role="status">{loadMessage}</p> : !entries.length ? <p>No activity for this date.</p> :
+      <ol className={styles.activity}>
+        {(expanded || page > 0 ? entries : entries.slice(0, 5)).map(item => {
+          const elapsed = Math.max(0, Math.floor((now - Date.parse(item.at)) / 60_000));
+          const exact = timeLabel(item.at, zone);
+          const label = item.detail || item.title;
+          return <li key={item.id}>
+            {item.target && current ? <button type="button" className="folio-link" onClick={() => navigate(item.target!.tab, item.target!.id)}>{label}</button> : <p>{label}</p>}
+            <small>{item.kind} · {item.title !== label && item.title + ' · '}<time dateTime={item.at} title={exact}>
+              {current && elapsed < 60 ? elapsed === 0 ? 'Just now' : elapsed + ' min ago' : exact}
+            </time>{item.priority && ' · ' + item.priority}</small>
+          </li>;
+        })}
+      </ol>}
+    <div className={styles.actions}>
+      {page > 0 && <button className="btn btn-secondary" type="button" onClick={() => setPage(page - 1)}>Previous activity</button>}
+      {!expanded && page === 0 && entries.length > 5 && <button className="btn btn-secondary" type="button" onClick={() => setExpanded(true)}>View more activity</button>}
+      {data && (expanded || page > 0) && (page + 1) * 8 < data.totalActivity &&
+        <button className="btn btn-secondary" type="button" onClick={() => setPage(page + 1)}>Next activity</button>}
+    </div>
+  </section>;
+}
 
 export default function WorkerDayCalendar({ view, selected, page, now, error, select, setPage, navigate, children }: Props) {
   const current = selected === view.date;
@@ -71,11 +110,12 @@ export default function WorkerDayCalendar({ view, selected, page, now, error, se
   const counts = data?.summary;
   const loadMessage = error ? 'Calendar data is temporarily unavailable.' : 'Loading selected date…';
   return <div className="worker-day-layout">
-    <aside className="worker-day-overview" aria-label="Calendar and activity">
+    <aside className="worker-day-overview" id="worker-day-calendar" aria-label="Calendar and activity" tabIndex={-1}>
       <CalendarGrid today={view.date} selected={selected} select={select}
         monthData={calendar?.month === selected.slice(0, 7) ? calendar.days : undefined} />
-      <section className="ops-panel workforce-card">
-        <h2>{labelDate(selected)}</h2>
+      <RecentActivity key={selected} {...{ data, current, now, zone: view.zone, page, setPage, navigate, loadMessage }} />
+      <details className={styles.panel}>
+        <summary>Date summary · {labelDate(selected)}</summary>
         {counts ? <>
           <dl className="worker-date-totals">
             <div><dt>Total</dt><dd>{counts.total}</dd></div><div><dt>Completed</dt><dd>{counts.completed}</dd></div>
@@ -85,32 +125,7 @@ export default function WorkerDayCalendar({ view, selected, page, now, error, se
           {counts.total > 0 && selected <= view.date && <progress value={counts.completed} max={counts.total} aria-label="Daily completion" />}
           {selected < view.date && counts.unresolved > 0 && <small>{counts.unresolved} remain unresolved today.</small>}
         </> : <p role="status">{loadMessage}</p>}
-      </section>
-      <section className="ops-panel workforce-card">
-        <h2>Recent Activity</h2>
-        {!data ? <p role="status">{loadMessage}</p> : data.activity.length === 0 ? <p>No activity for this date.</p> :
-          <ol className="worker-activity">
-            {data.activity.map(item => {
-              const elapsed = Math.max(0, Math.floor((now - Date.parse(item.at)) / 60_000));
-              const exact = timeLabel(item.at, view.zone);
-              return <li key={item.id}>
-                <span className="worker-activity-icon" aria-hidden="true">{activityIcons[item.kind] ?? '·'}</span>
-                <div>
-                  {item.target && current ? <button type="button" className="folio-link" onClick={() => navigate(item.target!.tab, item.target!.id)}>
-                    {item.title}</button> : <strong>{item.title}</strong>}
-                  <p>{item.detail}</p>
-                  <small><time dateTime={item.at} title={exact}>{current && elapsed < 60 ?
-                    elapsed === 0 ? 'Just now' : elapsed + ' min ago' : exact}</time>{item.priority && ' · ' + item.priority}</small>
-                </div>
-              </li>;
-            })}
-          </ol>}
-        {data && data.totalActivity > 8 && <div className="ops-delivery-actions">
-          {page > 0 && <button className="btn btn-secondary" type="button" onClick={() => setPage(page - 1)}>Previous activity</button>}
-          {(page + 1) * 8 < data.totalActivity && <button className="btn btn-secondary" type="button" onClick={() => setPage(page + 1)}>
-            {page === 0 ? 'View more activity' : 'Next activity'}</button>}
-        </div>}
-      </section>
+      </details>
     </aside>
     <div className="worker-day-main">
       {current ? children : <section className="ops-delivery-sections" aria-label={selected < view.date ? 'Historical work' : 'Scheduled work'}>

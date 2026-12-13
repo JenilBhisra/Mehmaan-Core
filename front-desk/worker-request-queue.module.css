@@ -1,0 +1,125 @@
+.page { container: request-queue / inline-size; }
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: -1px 0 0;
+  border: 1px solid var(--landing-border);
+  background: var(--landing-bg);
+}
+
+.metrics > div { display: grid; align-content: center; gap: 4px; min-width: 0; min-height: 76px; padding: 8px var(--orders-inset); }
+.metrics > div + div { border-inline-start: 1px solid var(--landing-border); }
+.metrics > div:nth-child(2) { background: color-mix(in srgb, var(--landing-mint) 12%, var(--landing-bg)); }
+.metrics[data-attention="true"] > div:last-child { background: #f4ebe5; }
+.metrics dt { grid-row: 2; color: var(--landing-text); font-size: 12px; }
+.metrics dd { grid-row: 1; margin: 0; font: 400 30px/1 var(--orders-serif); }
+.directory .toolbar { align-items: end; gap: 12px 18px; padding-block: 12px; }
+.directory .toolbar h2 { align-self: center; }
+.filters { display: flex; flex-wrap: wrap; align-items: end; gap: 7px 10px; }
+.filters label { display: block; margin-bottom: 3px; color: var(--landing-text); font-size: 12px; }
+.search, .filters select {
+  min-height: 36px;
+  border: 1px solid var(--landing-border);
+  border-radius: 5px;
+  background: var(--landing-bg);
+  color: var(--landing-heading);
+  font: inherit;
+}
+.search { display: flex; align-items: center; gap: 7px; width: min(250px, 100%); padding-inline: 9px; }
+.search svg { flex: none; color: var(--landing-text); }
+.search input { min-width: 0; width: 100%; min-height: 34px; padding: 3px 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; }
+.filters select { padding: 4px 8px; }
+.search:focus-within, .filters select:focus-visible { outline: 2px solid var(--landing-teal); outline-offset: 1px; }
+.directory .table { min-width: 0; border-top: 1px solid var(--landing-border); }
+.directory .table :is(td, tbody th) { padding-block: 9px; vertical-align: middle; }
+.directory .table tr > :first-child { width: 9%; }
+.directory .table tr > :nth-child(2) { width: 34%; overflow-wrap: anywhere; }
+.directory .table tr > :nth-child(3) { width: 12%; font-variant-numeric: tabular-nums; }
+.directory .table tr > :nth-child(4) { width: 19%; }
+.directory .table tr > :nth-child(5) { width: 10%; overflow-wrap: anywhere; }
+.directory .table tr > :last-child { text-align: end; }
+.table td p { margin: 4px 0; color: var(--landing-text); font-size: 12px; }
+.table tr:focus { outline: 2px solid var(--landing-teal); outline-offset: -2px; }
+.mobileLabel { display: none; }
+.deadline { display: block; margin-top: 3px; color: var(--landing-text); line-height: 1.35; }
+.deadline[data-warning="true"] { color: #765016; }
+.deadline[data-breached="true"] { color: #883a31; font-weight: 600; }
+.action, .housekeeping :global(.btn), .details :global(.btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 1px solid var(--landing-border);
+  border-radius: 5px;
+  background: var(--landing-bg);
+  color: var(--landing-heading);
+  font: 500 12px/1.35 var(--landing-body-font);
+  cursor: pointer;
+}
+.action { white-space: nowrap; }
+.action[data-priority="true"]:not(:disabled), .details :global(.btn-primary) {
+  border-color: var(--landing-primary);
+  background: var(--landing-primary);
+  color: var(--landing-white);
+}
+.action:hover:not(:disabled), .housekeeping :global(.btn):hover { border-color: var(--landing-teal); }
+.action:disabled { opacity: .55; cursor: not-allowed; }
+.empty { margin: 0; padding: 14px var(--orders-inset); border-top: 1px solid var(--landing-border); color: var(--landing-text); }
+.housekeeping, .detail {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px var(--orders-inset, 16px);
+  border: 1px solid var(--landing-border);
+  background: var(--landing-bg);
+}
+.housekeeping { background: color-mix(in srgb, var(--landing-mint) 8%, var(--landing-bg)); }
+.housekeeping h2, .detail h2 { margin: 0; color: var(--landing-heading); font: 400 23px/1.15 Georgia, "Times New Roman", serif; }
+.housekeeping h2 { display: flex; align-items: center; gap: 7px; }
+.housekeeping h2 svg { color: var(--landing-blue); }
+.housekeeping ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.housekeeping li { padding: 6px 0; border-top: 1px solid var(--landing-border); }
+.details { color: var(--landing-heading); font: 13px/1.45 var(--landing-body-font); }
+.detail { padding: 14px clamp(16px, 2.05vw, 34px); }
+.detail > :is(p, ul) { margin-block: 4px; }
+.detail :global(.input) {
+  border-color: var(--landing-border);
+  border-radius: 5px;
+  background: var(--landing-bg);
+  color: var(--landing-heading);
+  font: inherit;
+}
+.detail :global(.field) { max-width: 560px; }
+.detail :global(.field) > button { justify-self: start; }
+.detail :is(button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--landing-teal); outline-offset: 2px; }
+
+@container request-queue (max-width: 675px) {
+  .directory .toolbar { align-items: start; flex-direction: column; }
+  .directory .toolbar h2 { align-self: start; }
+  .filters { width: 100%; }
+  .filters > div:first-child { min-width: 0; flex: 1 1 145px; }
+  .search { width: 100%; }
+  .directory .table, .directory .table tbody { display: block; }
+  .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table tbody tr {
+    display: grid;
+    grid-template-areas: "room status" "request request" "waiting worker" "action action";
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 5px 10px;
+    padding: 10px var(--orders-inset);
+    border-bottom: 1px solid var(--landing-border);
+  }
+  .table tbody tr:last-child { border-bottom: 0; }
+  .directory .table tbody tr > :nth-child(n) { width: auto; padding: 0; border: 0; }
+  .table tbody th { grid-area: room; }
+  .table tbody td:nth-child(2) { grid-area: request; }
+  .table tbody td:nth-child(3) { grid-area: waiting; }
+  .table tbody td:nth-child(4) { grid-area: status; justify-self: end; text-align: end; }
+  .table tbody td:nth-child(5) { grid-area: worker; }
+  .table tbody td:nth-child(6) { grid-area: action; }
+  .table tbody td:last-child:empty { display: none; }
+  .mobileLabel { display: block; color: var(--landing-text); font-size: 11px; }
+}

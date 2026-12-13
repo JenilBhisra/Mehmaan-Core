@@ -7,6 +7,8 @@ import {
 } from '../lib/billing';
 import { demoPaymentProvider } from '../lib/payment-provider';
 import { useStore } from '../lib/store';
+import styles from './guest-dashboard.module.css';
+import theme from '../app/landing/landing.module.css';
 
 const now = () => new Date().toISOString();
 const money = formatINR;
@@ -186,7 +188,7 @@ export function OrderPayment({ charge, room, initialAttemptId, onClose, onBill, 
   return inline ? <section className="live-order-payment" aria-label="Order payment">
     <button className="live-order-close" onClick={onClose} type="button" aria-label="Close payment">×</button>
     {content}
-  </section> : <FolioDialog label="Order payment" onClose={onClose}>{content}</FolioDialog>;
+  </section> : <FolioDialog label="Order payment" onClose={onClose} className={`${styles.folioTheme} ${styles.dialog}`}>{content}</FolioDialog>;
 }
 
 export function RoomBill({ room, onChoice, onCheckout }: {
@@ -201,8 +203,8 @@ export function RoomBill({ room, onChoice, onCheckout }: {
   const cash = payments.find(({ method, status }) => method === 'cash' && status === 'pending');
   const online = payments.find(({ purpose, method, status }) => purpose === 'folio' && method === 'online' && status === 'pending');
   const active = payments.find(({ id }) => id === attemptId);
-  return <div className="folio folio-layout">
-    <section className="folio-card folio-balance">
+  return <div className={`folio ${styles.folioTheme} ${styles.bill}`}>
+    <section className={`folio-card ${styles.balance}`}>
       <span className="folio-room">Room {room}</span>
       <h2>Outstanding balance</h2>
       <div className="folio-money" aria-live="polite">{money(balance)}</div>
@@ -227,11 +229,11 @@ export function RoomBill({ room, onChoice, onCheckout }: {
         </div><strong>{money(charge.amountPaise)}</strong>
       </li>)}</ul> : <p>There are no charges for this stay.</p>}
     </section>
-    {payments.some(({ status }) => status === 'paid') && <section className="folio-card folio-flow">
+    {payments.some(({ status }) => status === 'paid') && <section className={`folio-card folio-flow ${styles.receipts}`}>
       <h2>Payment receipts</h2>
       {payments.filter(({ status }) => status === 'paid').reverse().map((attempt) => <Receipt key={attempt.id} attempt={attempt} />)}
     </section>}
-    {active && <FolioDialog label="Room bill online payment" onClose={() => setAttemptId('')}>
+    {active && <FolioDialog label="Room bill online payment" onClose={() => setAttemptId('')} className={`${styles.folioTheme} ${styles.dialog}`}>
       <OnlinePayment attempt={active} onBack={() => setAttemptId('')} onClose={() => setAttemptId('')} onCheckout={onCheckout} />
     </FolioDialog>}
   </div>;
@@ -243,7 +245,7 @@ export function Checkout({ room, onChoice, onBill }: {
   const { state, dispatch } = useStore();
   const stay = currentStay(state.billing, room);
   const { choices, balancePaise: balance, ready } = checkoutRequirements(state.billing, stay.id);
-  return <section className="folio folio-card folio-flow">
+  return <section className={`folio folio-card folio-flow ${styles.folioTheme} ${styles.checkout}`}>
     <span className="folio-room">Room {room}</span>
     <h2>{stay.checkedOutAt ? 'Checked out' : 'Checkout summary'}</h2>
     <div className="folio-line"><span>Outstanding room bill</span><strong>{money(balance)}</strong></div>
@@ -252,7 +254,7 @@ export function Checkout({ room, onChoice, onBill }: {
       <span>{describe(charge)} · {money(charge.amountPaise)}</span>
       <button className="folio-link" type="button" onClick={() => onChoice(charge.orderId)}>Finish payment choice</button>
     </li>)}</ul>}
-    {stay.checkedOutAt ? <p>Reception can open your next stay.</p> : <button className="btn folio-primary folio-gradient" type="button"
+    {stay.checkedOutAt ? <p>Reception can open your next stay.</p> : <button className={`${theme.button} ${theme.primary}`} type="button"
       disabled={!ready} onClick={() => dispatch({
         type: 'BILLING', action: { kind: 'checkout', room, stayId: stay.id, now: now() },
       })}>Complete checkout</button>}

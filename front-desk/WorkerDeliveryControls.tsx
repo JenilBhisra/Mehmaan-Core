@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useStore } from '../lib/store';
 import { dispatchStatus, type WorkerRequest } from '../lib/worker-requests';
+import theme from '../app/landing/landing.module.css';
+import { RequestStatus } from './RequestDisplay';
+import styles from './worker-fleet.module.css';
 
 type OrderRequest = Extract<WorkerRequest, { type: 'order' }>;
 
@@ -54,13 +57,17 @@ export function WorkerDeliveryRecovery({ order }: { order: OrderRequest }) {
     setBusy(false);
   }
 
-  return <article className="ops-panel ops-robot" id={`worker-request-${order.id}`} tabIndex={-1}>
-    <h3 className="card-title">Room {order.room}</h3>
-    <p>{delivery.label}</p>
-    <div className="ops-delivery-actions">
-      {delivery.phase === 'ARRIVED' && <button type="button" className="btn btn-secondary" disabled={busy}
+  const lastStatus = delivery.label.replace(/^Recovery needed · last status /u, '');
+  return <article className={styles.exception} id={`worker-request-${order.id}`} tabIndex={-1}>
+    <div className={styles.description}>
+      <h3>Room {order.room}</h3>
+      <RequestStatus label="Recovery needed" />
+      <p>Last known status · {lastStatus}</p>
+    </div>
+    <div className={styles.actions}>
+      {delivery.phase === 'ARRIVED' && <button type="button" className={`${theme.button} ${theme.primary}`} disabled={busy}
         onClick={() => void recover(true)}>Record items collected</button>}
-      <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void recover()}>Clear interrupted assignment</button>
+      <button type="button" className={theme.button} disabled={busy} onClick={() => void recover()}>Clear interrupted assignment</button>
     </div>
     {issue && <p role="alert">The delivery has changed. Check its current status and try again.</p>}
   </article>;

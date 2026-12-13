@@ -7,6 +7,7 @@ import ActivityPanel from './ActivityPanel';
 import { coreStatus, modules, type Experience, type Health, type Module, type Summary } from './contracts';
 import { readCore, useActivity } from './useActivity';
 import voiceEvaluation from '../../lib/agents/evaluation/phase62-summary.json';
+import DashboardLayout, { useDashboardNavigation } from '../DashboardLayout';
 import css from './core.module.css';
 
 const NeuralScene = dynamic(() => import('./NeuralScene'), { ssr: false, loading: () => <p className={css.empty}>Opening neural topology…</p> });
@@ -33,6 +34,7 @@ const agentStages: Record<string, string> = {
 export default function Dashboard({ section, operations = false, hotel = false }: { section: string; operations?: boolean; hotel?: boolean }) {
   const overview = section === 'overview';
   const current = sections[section as keyof typeof sections] ?? sections.overview;
+  const [navigationOpen, setNavigationOpen] = useDashboardNavigation();
   const [health, setHealth] = useState<Health | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [selected, setSelected] = useState<Module | null>(null);
@@ -70,22 +72,21 @@ export default function Dashboard({ section, operations = false, hotel = false }
   const count = (status: string) => summary?.experiences.filter(item => item.status === status).reduce((n, item) => n + item.count, 0);
   const status = offline ? 'Offline' : health ? coreStatus(health) : 'Connecting';
   const peak = Math.max(1, ...(summary?.timeline.map(entry => entry.count) ?? []));
-  return <div className={css.shell}>
-    <header className={css.top}>
-      <Link href="/login" className={css.brand}><i /> MEHMAAN <b>CORE</b></Link>
-      <span className={css.status} data-status={status}>{status}</span>
-      <Link href="/login" className={css.desk}>Front desk ↗</Link>
-    </header>
-    <div className={css.workspace}>
-      <aside className={css.sidebar}>
-        <p>Command Centre</p>
-        <nav aria-label="Intelligence modules">{Object.entries(sections).map(([key, [title]]) =>
-          <Link key={key} href={key === 'overview' ? '/core' : '/core/' + key}
-            aria-current={key === section ? 'page' : undefined}>{title}</Link>)}</nav>
-        <dl><dt>Database</dt><dd>{offline ? 'Unavailable' : health?.database ?? 'Checking'}</dd>
-          <dt>Worker</dt><dd>{offline ? 'Unknown' : health?.worker ?? 'Checking'}</dd></dl>
-      </aside>
-      <main className={css.main}>
+  return <DashboardLayout section="CORE · Command Centre" title={operations ? 'Predictive Operations' : current[0]}
+    navLabel="Intelligence modules" active={section} open={navigationOpen} setOpen={setNavigationOpen}
+    items={Object.entries(sections).map(([id, [label]]) => ({
+      id, label, href: id === 'overview' ? '/core' : '/core/' + id,
+    }))}
+    sidebarExtra={<dl className={css.diagnostics}>
+      <dt>Database</dt><dd>{offline ? 'Unavailable' : health?.database ?? 'Checking'}</dd>
+      <dt>Worker</dt><dd>{offline ? 'Unknown' : health?.worker ?? 'Checking'}</dd>
+    </dl>}>
+    <div className={css.shell}>
+      <div className={css.top}>
+        <span className={css.status} data-status={status}>{status}</span>
+        <Link href="/login" className={css.desk}>Front desk ↗</Link>
+      </div>
+      <div className={css.main}>
         <div className={css.heading}><div><h1>{operations ? 'Predictive Operations' : current[0]}</h1><p>{operations ? 'Inventory, room readiness and floor workload for Reception.' : current[1]}</p></div>
           {overview && <span>{offline ? 'Last known data' : 'Current staff scope'}</span>}</div>
         {hotel && (overview || section === 'digital-twin') && <div className={css.selection}>
@@ -160,7 +161,7 @@ export default function Dashboard({ section, operations = false, hotel = false }
         {section === 'memory' && <Explorer />}
         {section === 'digital-twin' && (operations && hotel ? <Operations /> : <DigitalTwin />)}
         {section === 'governance' && <Governance />}
-      </main>
+      </div>
     </div>
-  </div>;
+  </DashboardLayout>;
 }

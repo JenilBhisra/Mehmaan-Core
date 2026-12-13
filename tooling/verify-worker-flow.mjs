@@ -158,6 +158,12 @@ async function guestSignIn(page, code) {
   await link(page, 'My Fleet').waitFor();
 }
 
+async function navigateGuest(page, tab) {
+  const destination = link(page, tab);
+  if (!await destination.isVisible()) await button(page, 'Show menu').click();
+  await destination.click();
+}
+
 try {
   await waitForServer();
   browser = await chromium.launch({ executablePath, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader',
@@ -256,7 +262,7 @@ try {
     assert.equal(await guest.getByLabel('Check-in code').inputValue(), guestInvite.code);
     assert.equal(await guest.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     await button(guest, 'Sign in').click();
-    await link(guest, 'My Fleet').waitFor();
+    await button(guest, 'Show menu').waitFor();
     assert.equal(new URL(guest.url()).hash, '');
   })(), guestSignIn(neighbor, neighborInvite.code)]);
   await link(neighbor, 'My Fleet').click();
@@ -280,7 +286,7 @@ try {
       assert.equal((await api(guest)).actor.room, familyRoom);
       await link(reception, 'MAYA').click();
       await hindiRequest(reception, 'MAYA', 'रूम नंबर 102 की जानकारी बताओ।', /102/u, /सक्रिय/u);
-      await link(guest, 'VAANI').click();
+      await navigateGuest(guest, 'VAANI');
       await hindiRequest(guest, 'VAANI', 'नमस्ते, हम अभी होटल में आए हैं। होटल का वाई-फाई कैसे इस्तेमाल करें और चेकआउट कितने बजे है?',
         /नमस्ते|स्वागत/u, /Mehmaan_Guest/u, /11\s*AM/u);
       const ambiguous = await hindiRequest(guest, 'VAANI', 'हमें तीन छोटी पानी की बोतलें, एक कॉफी और एक चाय चाहिए।', /Chai.*₹25/u, /Tea.*₹70/u);
@@ -314,7 +320,7 @@ try {
       assert.match(ticket.originalText, /ठीक से काम नहीं कर रहा/u);
       await hindiRequest(guest, 'VAANI', 'मेरा ऑर्डर कब तक आएगा?', /प्रतीक्षा|तैयार/u);
     } else {
-      await link(guest, 'VAANI').click();
+      await navigateGuest(guest, 'VAANI');
       await typeRequest(guest, 'VAANI', 'Hi, what’s the Wi-Fi network and when is checkout?', /Mehmaan_Guest.*11 AM/u);
       await typeRequest(guest, 'VAANI', 'We could use something hot to drink after the trip.', /tea.*coffee/iu);
       await typeRequest(guest, 'VAANI', 'Hi, we just checked in. We’re really tired. Send three small water bottles and two coffees. Also, the AC isn’t cooling properly.', /₹240.*air conditioning.*both/iu);
@@ -344,12 +350,12 @@ try {
     }
     await reception.goto(`${receptionBase}/login?tab=rooms`);
   } else {
-    await link(guest, 'Menu').click();
+    await navigateGuest(guest, 'Menu');
     await button(guest.getByRole('article', { name: 'Towel', exact: true }), 'Review order').click();
     await button(guest, 'Confirm order').click();
     await guest.getByText('Complimentary order received.', { exact: true }).waitFor();
   }
-  await link(guest, 'My Fleet').click();
+  await navigateGuest(guest, 'My Fleet');
 
   await worker.goto(base + '/login');
   await button(worker, 'Worker sign-in').click();
@@ -438,11 +444,11 @@ try {
       assert.ok(!arrived.orders[0].collected);
       assert.equal(arrived.escalations[0].status, 'Open');
       assert.equal((await api(neighbor)).state.orders.length, 0);
-      await link(guest, 'VAANI').click();
+      await navigateGuest(guest, 'VAANI');
       if (hindiJourney) await hindiRequest(guest, 'VAANI', 'क्या मेरा ऑर्डर कमरे के बाहर आ गया है?', /पहुँच/u, /My Fleet/u);
       else await typeRequest(guest, 'VAANI', 'The robot is outside my room. Does that mean my order is completed?', /arrived.*collection.*My Fleet/iu);
       assert.ok(!(await api(guest)).state.orders[0].collected);
-      await link(guest, 'My Fleet').click();
+      await navigateGuest(guest, 'My Fleet');
       await button(delivery, 'Confirm items collected').click();
       assert.equal((await waitCommand('collect')).mission, start.mission);
       update({ phase: 'DOCKED', step: 'idle', ready: true, handoff: false, pose: dock, lid: 0,
@@ -464,7 +470,7 @@ try {
     await button(worker, 'Completed').click();
     await worker.getByRole('row').filter({ hasText: ticketRow }).getByText('Completed', { exact: true }).waitFor();
     console.log('Worker dashboard: AC request completed with a repair note.');
-    await link(guest, 'VAANI').click();
+    await navigateGuest(guest, 'VAANI');
     if (hindiJourney) {
       await link(reception, 'MAYA').click();
       await hindiRequest(reception, 'MAYA', 'रूम 102 का कुल बिल कितना है?', /102/u, /₹2,660/u);
@@ -474,7 +480,7 @@ try {
       await typeRequest(guest, 'VAANI', 'My cab is waiting. Please check me out.', /Before completing checkout.*₹2,660.*resolved/iu);
     }
     assert.ok(!(await api(guest)).state.billing.stays[familyRoom].checkedOutAt);
-    await link(guest, 'Room bill').click();
+    await navigateGuest(guest, 'Room bill');
     await button(guest, 'Pay ₹2,660 online').click();
     await button(guest, 'Simulate successful payment').click();
     await heading(guest, 'Payment recorded').waitFor();
@@ -485,7 +491,7 @@ try {
       await button(reception.getByRole('row').filter({ has: reception.getByRole('cell', { name: familyRoom, exact: true }) }), 'Check out').click();
       await button(reception, 'Confirm checkout').click();
     } else {
-      await link(guest, 'VAANI').click();
+      await navigateGuest(guest, 'VAANI');
       await typeRequest(guest, 'VAANI', 'Everything is paid. I’m ready to leave.', /₹0.*confirm your checkout/iu);
       const checkoutResponse = guest.waitForResponse((response) => response.url().endsWith('/api/pal') &&
         response.request().method() === 'POST' && response.request().postDataJSON()?.turn?.confirm);
@@ -557,7 +563,7 @@ try {
   await guest.goto(nextInvite.link);
   assert.equal(await guest.getByLabel('Check-in code').inputValue(), nextInvite.code);
   await button(guest, 'Sign in').click();
-  await link(guest, 'My Fleet').click();
+  await navigateGuest(guest, 'My Fleet');
   assert.equal((await api(guest)).state.orders.length, 0);
 
   const room101 = reception.getByRole('row').filter({ has: reception.getByRole('cell', { name: '101', exact: true }) });
@@ -574,7 +580,7 @@ try {
   await guest.goto(room101Link);
   await heading(guest, 'Welcome back.').waitFor();
   await button(guest, 'Sign in').click();
-  await link(guest, 'My Fleet').click();
+  await navigateGuest(guest, 'My Fleet');
   if (familyJourney) await button(guest, 'Recorded delivery').click();
   await verifyReplay(guest);
   assert.equal((await api(guest)).actor.room, '101');

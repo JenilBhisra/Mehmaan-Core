@@ -6,7 +6,7 @@ import { VoiceWaveform } from '../app/landing/SharedVisuals';
 import theme from '../app/landing/landing.module.css';
 import styles from './reception.module.css';
 
-export type WaveformGreeting = { greeting: string; description: string; language: string };
+export type WaveformGreeting = { greeting: string; description: string; language: string; assistant: string };
 export type CapturePhase = 'idle' | 'permission' | 'listening' | 'processing' | 'paused';
 
 export default function TalkMic({ phase, label, status, onClick, disabled, meter, waveform }: {
@@ -21,7 +21,7 @@ export default function TalkMic({ phase, label, status, onClick, disabled, meter
       permission: 'Microphone access',
       recording: 'I’m listening.',
       processing: 'One moment.',
-      speaking: 'MAYA is speaking.',
+      speaking: waveform.assistant + ' is speaking.',
     }[phase];
     return <div className={styles.voiceControl} data-waveform="" data-phase={phase}>
       <div className={styles.greeting}>
