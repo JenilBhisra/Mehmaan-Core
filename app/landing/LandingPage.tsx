@@ -1,9 +1,8 @@
 import Link from 'next/link';
 import { Icon, type IconName } from './Icon';
 import { DeliverIllustration, OrchestrateIllustration, UnderstandIllustration } from './Illustrations';
+import CinematicHero from './CinematicHero';
 import LegacyGuestInvite from './LegacyGuestInvite';
-import SectionNavigation from './SectionNavigation';
-import { HomeBrand, VoiceArtwork } from './SharedVisuals';
 import styles from './landing.module.css';
 
 const ecosystem: { name: string; icon: IconName }[] = [
@@ -38,43 +37,6 @@ const statistics = [
   { value: '1', label: 'Connected hotel operations platform' },
   { value: '360°', label: 'Connected guest-to-service workflow' },
 ];
-
-function LandingNavbar() {
-  return <header className={styles.header}>
-    <nav className={styles.navbar} aria-label="Main navigation">
-      <HomeBrand />
-      <div className={styles.navItems}>
-        <SectionNavigation />
-        <div className={styles.navActions}>
-          <Link href="/login" prefetch={false} className={styles.button}>Login</Link>
-          <a href="#contact" className={styles.primary + ' ' + styles.button}><Icon name="arrow" />Talk to us</a>
-        </div>
-      </div>
-    </nav>
-  </header>;
-}
-
-function VoiceLink({ inArtwork = false }: { inArtwork?: boolean }) {
-  return <Link href="/login?tab=voice" prefetch={false} className={inArtwork ? styles.voiceButton : styles.button}
-    aria-label={inArtwork ? 'Try it out — open the voice assistant' : undefined}
-    title="Open the existing voice assistant">
-    <Icon name="mic" />Try it out
-  </Link>;
-}
-
-function HeroSection() {
-  return <section className={styles.hero} aria-labelledby="hero-title">
-    <div className={styles.heroContent}>
-      <h1 id="hero-title">Less operational work.<br />More hospitality.</h1>
-      <p>Our human-like AI assistants understand guest requests, coordinate hotel teams, and manage service workflows from request to delivery.</p>
-      <div className={styles.heroActions}>
-        <a href="#contact" className={styles.primary + ' ' + styles.button}>Schedule a demo</a>
-        <VoiceLink />
-      </div>
-    </div>
-    <VoiceArtwork><VoiceLink inArtwork /></VoiceArtwork>
-  </section>;
-}
 
 function EcosystemStrip() {
   return <section id="platform" className={styles.ecosystem} aria-labelledby="ecosystem-title">
@@ -137,9 +99,9 @@ function ContactOptions() {
 export default function LandingPage() {
   return <div className={styles.landing}>
     <LegacyGuestInvite />
-    <LandingNavbar />
     <main>
-      <div className={styles.frame}><HeroSection /><EcosystemStrip /></div>
+      <CinematicHero />
+      <div className={styles.frame}><EcosystemStrip /></div>
       <div className={styles.separator} aria-hidden="true" />
       <div className={styles.frame}>
         <FeaturesSection />

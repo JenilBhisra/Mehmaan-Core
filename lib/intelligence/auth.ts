@@ -8,6 +8,10 @@ import { coreDemoScope } from './events';
 export async function authorizeDashboard(request: Request) {
   if (!coreEnabled()) return { status: 404 as const };
   if (!verifiedCoreDatabase(process.env.PAL_DATABASE_URL || '')) return { status: 503 as const };
+  return authorizeDashboardSession(request);
+}
+
+export async function authorizeDashboardSession(request: Request) {
   const token = request.headers.get('cookie')?.match(new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([A-Za-z0-9_-]{43})(?:;|$)`, 'u'))?.[1];
   if (!token) return { status: 401 as const };
   const key = digest(token);
