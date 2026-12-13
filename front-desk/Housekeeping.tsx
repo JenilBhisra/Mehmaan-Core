@@ -4,13 +4,15 @@ import { useState } from 'react';
 import type { RoomCommand } from '../lib/hotel/lifecycle';
 import { useStore } from '../lib/store';
 import { Icon } from '../app/landing/Icon';
+import queue from './worker-request-queue.module.css';
 
-export default function Housekeeping() {
+export default function Housekeeping({ compact = false }: { compact?: boolean }) {
   const { roomOperations, actor, request } = useStore();
   const [issue, setIssue] = useState('');
   const [busy, setBusy] = useState(false);
   if (!roomOperations || !actor || actor.role === 'guest') return null;
   const pending = roomOperations.tasks.filter(task => task.status !== 'ready');
+  if (compact && !pending.length) return null;
   async function update(command: RoomCommand) {
     setBusy(true);
     setIssue('');
@@ -18,8 +20,8 @@ export default function Housekeeping() {
     if (result.error) setIssue(result.error);
     setBusy(false);
   }
-  return <section className="ops-panel stay-panel" aria-label="Housekeeping queue">
-    <h2>{actor.role === 'staff' && <Icon name="housekeeping" />}Housekeeping</h2>
+  return <section className={compact ? queue.housekeeping : 'ops-panel stay-panel'} aria-label="Housekeeping queue">
+    <h2>{(compact || actor.role === 'staff') && <Icon name="housekeeping" />}Housekeeping</h2>
     {issue && <p role="alert">{issue}</p>}
     {pending.length ? <ul>{pending.map(task => <li key={task.id} className="stay-actions">
       {actor.role === 'staff' ? <span>Room {task.room} <span data-task-status={task.status}>

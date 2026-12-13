@@ -5,7 +5,7 @@ import type { receptionSnapshot, workerSnapshot } from '../lib/pal/workforce';
 import type { workforceCalendar } from '../lib/pal/workforce-calendar';
 import type { WorkforceCommand } from '../lib/pal/workforce-validation';
 import { defaultNotificationLocale, notificationSample, type NotificationLocale } from '../lib/voice/notification-languages';
-import { defaultPreferences, priorityRank, type Notice } from '../lib/workforce';
+import { defaultPreferences, priorityRank, type Notice, type Preferences } from '../lib/workforce';
 
 export type WorkerView = ReturnType<typeof workerSnapshot> & { calendar?: ReturnType<typeof workforceCalendar> };
 export type ReceptionView = ReturnType<typeof receptionSnapshot>;
@@ -100,6 +100,8 @@ export function nextAnnouncement(notices: Notice[], routine: boolean, retry: Rea
     .sort((a, b) => priorityRank(b.priority) - priorityRank(a.priority) || a.createdAt.localeCompare(b.createdAt))[0];
 }
 
+type PreviewAudio = Pick<Preferences, 'volume' | 'rate' | 'voice'>;
+
 export function useWorkforceSpeech(view: WorkerView | undefined, send: SendWorkforce, actor?: string) {
   const [unlocked, setUnlocked] = useState(false);
   const [issue, setIssue] = useState('');
@@ -122,7 +124,7 @@ export function useWorkforceSpeech(view: WorkerView | undefined, send: SendWorkf
     activeLease.current = undefined;
     void lease.send({ kind: 'notice', action: 'release', ids: lease.ids, client: lease.client });
   };
-  const replayPending = useRef<{ input: Notice | string; preview?: NotificationLocale }[]>([]);
+  const replayPending = useRef<{ input: Notice | string; preview?: NotificationLocale; audio?: PreviewAudio }[]>([]);
   const unlock = () => {
     setUnlocked(true);
     blockedByBrowser.current = false;
@@ -131,11 +133,11 @@ export function useWorkforceSpeech(view: WorkerView | undefined, send: SendWorkf
   };
   const paused = () => !mounted.current || assistantSuspended.current ||
     [...recordingTabs.current.values()].some(until => until > Date.now());
-  const speak = async (input: Notice | string, entry?: Notice, preview?: NotificationLocale) => {
+  const speak = async (input: Notice | string, entry?: Notice, preview?: NotificationLocale, audioPreferences?: PreviewAudio) => {
     let language = preview ?? prefs.language;
     let preferred = language;
     let text = typeof input === 'string' ? notificationSample[language] ?? input : input.text;
-    let { volume, rate, voice } = prefs;
+    let { volume, rate, voice } = audioPreferences ?? prefs;
     const signal = AbortSignal.timeout(18_000);
     if (typeof input !== 'string') {
       const params = new URLSearchParams({ speech: input.id, ...(entry && { client: client.current }) });
@@ -232,7 +234,7 @@ export function useWorkforceSpeech(view: WorkerView | undefined, send: SendWorkf
     if (replayPending.current.length) {
       const replay = replayPending.current.shift()!;
       running.current = true;
-      try { await speak(replay.input, undefined, replay.preview); } finally { running.current = false; }
+      try { await speak(replay.input, undefined, replay.preview, replay.audio); } finally { running.current = false; }
       return;
     }
     if (!prefs.enabled || prefs.muted || !next) return;
@@ -297,11 +299,11 @@ export function useWorkforceSpeech(view: WorkerView | undefined, send: SendWorkf
     };
   }, [worker]);
 
-  function replay(input: string | Notice, preview?: NotificationLocale) {
+  function replay(input: string | Notice, preview?: NotificationLocale, audio?: PreviewAudio) {
     unlock();
-    if (running.current || paused()) { replayPending.current.push({ input, preview }); return; }
+    if (running.current || paused()) { replayPending.current.push({ input, preview, audio }); return; }
     running.current = true;
-    void speak(input, undefined, preview).finally(() => { running.current = false; });
+    void speak(input, undefined, preview, audio).finally(() => { running.current = false; });
   }
   const suspendAssistant = useCallback((active: boolean) => {
     if (active === assistantSuspended.current) return;

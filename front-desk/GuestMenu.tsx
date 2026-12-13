@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import styles from './guest-dashboard.module.css';
+import theme from '../app/landing/landing.module.css';
 import { currentStay, formatINR, type BillLine } from '../lib/billing';
 import { inventoryFor, lineTotal, orderLines, sameLines, type InventoryItem } from '../lib/inventory';
 import { useStore, type Order } from '../lib/store';
@@ -13,7 +15,7 @@ export function OrderReview({ draft, onCancel, onConfirm }: {
   const changed = lines && draft.lines && !sameLines(lines, draft.lines);
   const stay = currentStay(state.billing, draft.room);
   const closed = stay.checkedOutAt || stay.id !== draft.stayId;
-  return <section className="folio folio-card folio-flow guest-review" aria-label="Review order">
+  return <section className={`folio folio-card folio-flow ${styles.folioTheme} ${styles.review}`} aria-label="Review order">
     <h2>Review order</h2>
     <span>Room {draft.room}</span>
     {changed && <p role="status">
@@ -27,9 +29,9 @@ export function OrderReview({ draft, onCancel, onConfirm }: {
     </div> : <p role="status">One or more items are no longer available in the requested quantity.</p>}
     {closed && <p role="status">This order review belongs to a stay that has checked out.</p>}
     <div className="folio-choices">
-      <button type="button" className="btn folio-primary" disabled={!lines || Boolean(closed)}
+      <button type="button" className={`${theme.button} ${theme.primary}`} disabled={!lines || Boolean(closed)}
         onClick={() => { if (lines) onConfirm(draft, lines); }}>Confirm order</button>
-      <button type="button" className="btn folio-secondary" onClick={onCancel}>Cancel order review</button>
+      <button type="button" className={theme.button} onClick={onCancel}>Cancel order review</button>
     </div>
   </section>;
 }
@@ -37,14 +39,14 @@ export function OrderReview({ draft, onCancel, onConfirm }: {
 function MenuItem({ item, room, onReview }: { item: InventoryItem; room: string; onReview: (units: string[]) => void }) {
   const [quantity, setQuantity] = useState('1');
   const count = Number(quantity);
-  return <article className="folio-card guest-menu-card" aria-label={item.englishName}>
+  return <article className={styles.menuItem} aria-label={item.englishName}>
     <small>{item.category}</small>
     <h2>{item.englishName}</h2>
     <strong>{item.pricePending ? 'Ask reception for pricing' : <>{item.pricePaise ? formatINR(item.pricePaise) : 'Complimentary'} <small>per {item.unit}</small></>}</strong>
-    {item.quantity ? <div className="folio-choices">
+    {item.quantity ? <div className={styles.menuActions}>
       <label className="field">Quantity<input className="input" type="number" min="1" max={Math.min(99, item.quantity)} step="1"
         value={quantity} onChange={(event) => setQuantity(event.target.value)} /></label>
-      <button type="button" className="btn folio-primary folio-gradient" disabled={!room || item.pricePending || !Number.isSafeInteger(count) || count < 1 || count > Math.min(99, item.quantity)}
+      <button type="button" className={`${theme.button} ${theme.primary}`} disabled={!room || item.pricePending || !Number.isSafeInteger(count) || count < 1 || count > Math.min(99, item.quantity)}
         onClick={() => onReview(Array.from({ length: count }, () => item.id))}>Review order</button>
     </div> : <span className="folio-status folio-status-choice">Sold out</span>}
   </article>;
@@ -55,9 +57,8 @@ export default function GuestMenu({ room, onReview }: {
 }) {
   const { state } = useStore();
   const items = Object.values(inventoryFor(state).items).filter(({ availability }) => availability === 'active');
-  return <div className="folio folio-flow">
-    <p>Your room {room}</p>
-    <div className="guest-menu-grid">
+  return <div className={styles.folioTheme}>
+    <div className={styles.menuGrid}>
       {items.map((item) => <MenuItem key={item.id} item={item} room={room} onReview={onReview} />)}
     </div>
     {!items.length && <p>No items are available to order.</p>}

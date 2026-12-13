@@ -1,0 +1,114 @@
+.dashboard {
+  --reference-unit: clamp(1px, 100vw / 850, 2.25px);
+  --reception-padding: calc(20 * var(--reference-unit));
+  --reception-header: clamp(64px, 8vw - 47px, 46 * var(--reference-unit));
+  --navigation-active: #eae9e0;
+  --navigation-hover: #f0efe7;
+  --reception-overview-accent: linear-gradient(105deg, transparent 57%,
+    color-mix(in srgb, var(--landing-mint) 13%, transparent) 81%,
+    color-mix(in srgb, var(--landing-teal) 15%, transparent));
+}
+
+.dashboard :global(.ops-sidebar), .toolbar {
+  color: var(--landing-heading);
+  font-family: var(--landing-body-font);
+}
+
+.dashboard :global(.ops-sidebar) {
+  background: var(--landing-surface);
+  border-color: var(--landing-border);
+}
+
+.toolbar {
+  --color-text: var(--landing-heading);
+  --color-divider: var(--landing-border);
+  --font-heading: var(--landing-heading-font);
+  --font-heading-weight: 400;
+  --radius-md: 7px;
+}
+
+.dashboard :global(.ops-shell-sidebar) {
+  grid-template-columns: clamp(210px, 16.82vw, 324px) minmax(0, 1fr);
+}
+.dashboard :global(.ops-sidebar) { padding: clamp(22px, 1.7vw, 30px) 12px; }
+.dashboard .brand {
+  width: fit-content;
+  margin: 0 12px clamp(32px, 3.2vw, 56px);
+  color: var(--landing-heading);
+  text-decoration: none;
+}
+.navigationLabel {
+  margin: 0 12px 13px;
+  color: var(--landing-text);
+  font-size: clamp(11px, .75vw, 14px);
+  letter-spacing: .11em;
+  text-transform: uppercase;
+}
+.dashboard :global(.ops-nav) { gap: clamp(6px, .44vw, 8px); }
+.dashboard :global(.ops-nav) :is(a, button) {
+  min-height: clamp(42px, 4vw - 15px, 54px);
+  padding-inline: 10px;
+  gap: 10px;
+  border-radius: 5px;
+  font-size: clamp(14px, 1vw, 17px);
+}
+.dashboard :global(.ops-icon) { width: 16px; height: 16px; color: var(--landing-text); }
+.dashboard :global(.ops-nav) :is(a, button):hover { background: var(--navigation-hover); }
+.dashboard :global(.ops-nav) :is(a, button)[aria-current] {
+  border-color: transparent;
+  border-inline-start: 2px solid var(--landing-primary);
+  background: var(--navigation-active);
+  font-weight: 600;
+}
+.dashboard :global(.ops-nav-count) {
+  min-width: 1.5em;
+  font-size: 11px;
+  color: var(--landing-text);
+  text-align: center;
+}
+/* Expanded simulation views retain their existing content and toolbar sizing overrides. */
+.dashboard[data-reception] :global(.ops-shell:not(.ops-shell-live) .ops-main),
+:where(.dashboard :global(.ops-shell:not(.ops-shell-live))) > main:global(.ops-main) {
+  padding: 0 var(--reception-padding) 24px;
+}
+
+.dashboard[data-reception] :global(.ops-shell:not(.ops-shell-live)) .toolbar,
+:where(.dashboard :global(.ops-shell:not(.ops-shell-live))) header.toolbar {
+  min-height: var(--reception-header);
+  margin: 0 calc(-1 * var(--reception-padding)) calc(19 * var(--reference-unit));
+  padding: 10px var(--reception-padding);
+  flex-wrap: nowrap;
+  border-bottom: 1px solid var(--landing-border);
+  background: var(--landing-bg);
+}
+.toolbar :global(.btn-icon) { min-width: 36px; min-height: 40px; border-color: transparent; padding: 4px; }
+.toolbar .signOut { margin-inline-start: auto; min-height: 36px; padding-inline: 12px; cursor: pointer; }
+.toolbar .signOut:disabled { cursor: wait; opacity: .77; }
+.toolbar .compactBrand { flex: none; color: var(--landing-heading); text-decoration: none; }
+.compactBrand strong { font-weight: inherit; }
+.breadcrumb { min-width: 0; color: var(--landing-text); font-size: 13px; }
+.breadcrumb span { margin-inline: 2px; }
+.breadcrumb strong { color: var(--landing-heading); font-weight: 600; }
+@media (min-width: 761px) and (max-width: 980px) {
+  .dashboard :global(.ops-shell-sidebar) { grid-template-columns: 200px minmax(0, 1fr); }
+}
+
+@media (max-width: 760px) {
+  .dashboard { --reception-padding: 16px; --reception-header: 65px; }
+  .dashboard :global(.ops-shell-sidebar) { grid-template-columns: minmax(0, 1fr); }
+  .dashboard :global(.ops-shell:not(.ops-shell-live) .ops-sidebar) {
+    position: fixed;
+    inset: 65px auto 0 0;
+    z-index: 4;
+    width: min(244px, 88vw);
+    height: auto;
+    border-right: 1px solid var(--landing-border);
+    box-shadow: 10px 0 24px rgb(48 33 22 / 12%);
+  }
+  .dashboard :global(.ops-sidebar .ops-nav) { display: grid; }
+  .dashboard .brand { margin-bottom: 20px; }
+  .dashboard :global(.ops-nav) :is(a, button) { min-height: 44px; }
+  .dashboard[data-reception] :global(.ops-shell:not(.ops-shell-live)) .toolbar,
+  :where(.dashboard :global(.ops-shell:not(.ops-shell-live))) header.toolbar { position: sticky; top: 0; z-index: 5; margin-bottom: 16px; }
+  .compactBrand strong { display: none; }
+}

@@ -1,0 +1,87 @@
+.bar {
+  --utility-height: 32px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px 9px;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 12px;
+  margin-inline-start: auto;
+  color: var(--landing-heading);
+  font: 12px/1.35 var(--landing-body-font);
+}
+.fleetBar { justify-content: flex-start; margin-inline-start: 0; }
+
+.department, .metadata, .shift, .actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.department { font-weight: 500; }
+.bar svg { flex: none; }
+.bar select, .actions button {
+  min-height: var(--utility-height);
+  border: 1px solid var(--landing-border);
+  border-radius: 5px;
+  background: var(--landing-bg);
+  color: var(--landing-heading);
+  font: inherit;
+}
+
+.bar select {
+  min-width: 0;
+  padding: 3px 5px;
+}
+
+.bar select:disabled { opacity: .7; }
+.bar :is(button, select):focus-visible {
+  outline: 2px solid var(--landing-blue);
+  outline-offset: 2px;
+}
+
+.metadata { flex-wrap: wrap; gap: 3px 8px; color: var(--landing-text); font-size: 11px; }
+.metadata time { white-space: nowrap; }
+.shift { white-space: nowrap; }
+.shift::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #85857d;
+}
+.shift[data-state="active"]::before { background: var(--landing-success); }
+.shift[data-state="break"]::before { background: #9b6b31; }
+
+.actions button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: var(--utility-height);
+  padding: 0 5px;
+  cursor: pointer;
+}
+.actions button:hover { border-color: var(--landing-teal); background: var(--landing-surface); }
+.actions button[data-audible="true"] { background: color-mix(in srgb, var(--landing-mint) 19%, var(--landing-bg)); }
+.unread {
+  position: absolute;
+  top: -4px;
+  inset-inline-end: -4px;
+  min-width: 14px;
+  padding: 0 3px;
+  border: 1px solid var(--landing-bg);
+  border-radius: 7px;
+  background: var(--landing-primary);
+  color: var(--landing-white);
+  font-size: 9px;
+  line-height: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 760px) {
+  .bar { --utility-height: 36px; gap: 4px 7px; }
+  .actions { gap: 6px; }
+}

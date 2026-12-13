@@ -32,8 +32,9 @@ function stockPreviewFields(summary: ActionSummary, description: string) {
   ];
 }
 
-export default function Pal({ onNavigate, onPayment, onLiveChange, onAssistantAudio, paymentCard, stock = false }: {
+export default function Pal({ onNavigate, onPayment, onLiveChange, onAssistantAudio, paymentCard, stock = false, workerLabel }: {
   stock?: boolean;
+  workerLabel?: string;
   onNavigate: (tab: string, options?: { reference?: string; room?: string; itemId?: string }) => void;
   onPayment?: (payment: NonNullable<TurnResult['onlinePayment']>) => void;
   onLiveChange?: (active: boolean) => void;
@@ -356,6 +357,8 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, onAssistantAu
   const liveNotice = notice || (startupAuthIssue && liveDiagnosticText(startupAuthIssue));
   const isStaff = actor?.role === 'staff';
   const reception = isStaff && !localDemo;
+  const guest = actor?.role === 'guest';
+  const sharedWorkspace = reception || worker || guest;
   const assistant = assistantName(actor?.role);
   const title = worker ? assistant : reception ? `${assistant} · Reception` : isStaff ? `${assistant} · Staff Operations` : `${assistant} · Guest Front Desk`;
   const payment = actor?.role === 'guest' && answer?.paymentChoice &&
@@ -370,15 +373,15 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, onAssistantAu
     ? gujarati ? 'તમે શું બદલવા માંગો છો?' : hindi ? 'आप क्या बदलना चाहते हैं?' : 'What would you like to update?'
     : gujarati ? 'હું તમને કેવી રીતે મદદ કરી શકું?' :
       hindi ? 'मैं आपकी कैसे मदद कर सकती हूँ?' : isStaff ? 'What needs your attention?' : 'How can I help you?';
-  const waveform = reception && !video
-    ? { greeting, description: greetingPrompt, language: replyLocales[replyLanguage] }
+  const waveform = sharedWorkspace && !video
+    ? { greeting, description: greetingPrompt, language: replyLocales[replyLanguage], assistant }
     : undefined;
-  const liveCaptions = reception ? capturePhase === 'listening' : listening;
-  const idle = reception && speechReady !== undefined && capturePhase === 'idle' && !listening && !busy &&
+  const liveCaptions = sharedWorkspace ? capturePhase === 'listening' : listening;
+  const idle = sharedWorkspace && speechReady !== undefined && capturePhase === 'idle' && !listening && !busy &&
     !playing && !preparing && !draftMode && !voiceActive && !liveNotice && !cleanup && !cleanupNotice && !audioIssue;
   const inputLocale = speechVoice(locale)?.locale ?? locale;
   const micProps = {
-    waveform, onCapturePhase: reception ? setCapturePhase : undefined,
+    waveform, onCapturePhase: sharedWorkspace ? setCapturePhase : undefined,
     locale: inputLocale, assistant, centerpiece: true, disabled: busy || speechReady === undefined || (Boolean(video) && (!connected || remoteSpeaking)),
     handsFree, autoStart: voiceActive ? autoStart : undefined, awaitingConfirmation: Boolean(answer?.pending),
     speaking: playing || remoteSpeaking, onListening: captureChanged, onCaption: captionChanged, onBeforeStart: (automatic?: boolean) => {
@@ -491,7 +494,7 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, onAssistantAu
         onDisconnect={(failure) => void endVideo(failure)} />} />;
   }
   const videoButton = !cleanup &&
-    <button className={reception ? 'talk-quiet' : 'btn folio-secondary'} disabled={busy || listening || !tavusLanguage(locale)}
+    <button className={sharedWorkspace ? 'talk-quiet' : 'btn folio-secondary'} disabled={busy || listening || !tavusLanguage(locale)}
       type="button" onClick={() => void startVideo()}>Start video call</button>;
   const videoStatus = <>
     {!tavusLanguage(locale) && <p role="status">Use audio for this language or select a language supported by video.</p>}
@@ -499,11 +502,11 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, onAssistantAu
     {cleanup === 'retry' && <button className="talk-quiet" type="button" onClick={() => void endVideo()}>Retry room cleanup</button>}
   </>;
 
-  return <div className={`talk-shell${reception ? ' ' + styles.workspace : ''}${stock && reception ? ' ' + styles.compactWorkspace : ''}`}>
-    <section className={`talk-stage${reception ? ' ' + theme.heroGradient : ''}`} aria-label={title} ref={microphone}>
+  return <div className={`talk-shell${sharedWorkspace ? ' ' + styles.workspace : ''}${(worker || guest) ? ' ' + styles.assistantTheme : ''}${stock && reception ? ' ' + styles.compactWorkspace : ''}`}>
+    <section className={`talk-stage${sharedWorkspace ? ' ' + theme.heroGradient : ''}`} aria-label={title} ref={microphone}>
       <div className="talk-top">
-        <div><strong className="talk-wordmark">{assistant}</strong>{!worker && <div>{reception ? 'Reception assistant' : isStaff ? 'Staff operations' :
-          `Room ${actor?.role === 'guest' ? actor.room ?? '' : ''}`}</div>}</div>
+        <div><strong className="talk-wordmark">{assistant}</strong><div>{worker ? (workerLabel ?? 'Worker operations') : reception ? 'Reception assistant' : isStaff ? 'Staff operations' :
+          `Room ${actor?.role === 'guest' ? actor.room ?? '' : ''}`}</div></div>
         <label className="talk-language">Language<select aria-label="Language" value={autoDetect ? 'auto' : locale} disabled={listening || busy || Boolean(video)} onChange={(event) => {
           endConversation();
           const next = event.target.value;
@@ -517,11 +520,11 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, onAssistantAu
         </select></label>
       </div>
       <h2 className="talk-sr">{title}</h2>
-      {!reception && <div className="talk-greeting">
+      {!sharedWorkspace && <div className="talk-greeting">
         <p className="talk-welcome" lang={replyLocales[replyLanguage]}>{greeting}</p>
         <p lang={replyLocales[replyLanguage]}>{greetingPrompt}</p>
       </div>}
-      {live && !stock && !reception && <section className="folio-flow pal-video-panel" aria-label={assistant + ' video panel'}>
+      {live && !stock && !sharedWorkspace && <section className="folio-flow pal-video-panel" aria-label={assistant + ' video panel'}>
         {videoButton}{videoStatus}
       </section>}
       {voiceInput}
@@ -530,7 +533,7 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, onAssistantAu
         if (closingVoice.current) finishFarewell();
         else { stop(); resumeListening(); }
       }}>Stop speaking</button>}
-      <div className={reception ? `talk-alternatives ${styles.modeControls}` : 'talk-alternatives'}>
+      <div className={sharedWorkspace ? `talk-alternatives ${styles.modeControls}` : 'talk-alternatives'}>
         <button type="button" onClick={() => { endConversation(); setHandsFree(!handsFree); }}>{handsFree ? 'Use manual mode' : 'Use hands-free mode'}</button>
         {voiceActive && <button type="button" onClick={() => {
           endConversation(); welcomeStarted.current = false; newConversation.current = true;
@@ -546,9 +549,9 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, onAssistantAu
           draftRef.current?.focus();
         }}>Edit request</button>}
         {!worker && !live && <button disabled type="button" title="Video calls are disabled in demo mode">Start video call</button>}
-        {reception && live && !stock && videoButton}
+        {(reception || guest) && live && !stock && videoButton}
       </div>
-      {reception && live && !stock && videoStatus}
+      {(reception || guest) && live && !stock && videoStatus}
       {idle && <p className={styles.ready}>Ready to assist</p>}
       {draftMode && <form className="talk-draft" onSubmit={(event) => {
         event.preventDefault();
@@ -562,15 +565,15 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, onAssistantAu
     </section>
     <section className="talk-conversation" aria-label="PAL actions">
       <h2>{answer || transcript || listening ? 'Conversation' : 'How can we help?'}</h2>
-      {reception && !answer && !transcript && !listening && <p className={styles.conversationIntro}>
-        {stock ? 'Manage inventory through natural conversations.' : 'Manage your hotel through conversation.'}
+      {sharedWorkspace && !answer && !transcript && !listening && <p className={styles.conversationIntro}>
+        {worker ? 'Manage your daily work through natural conversations.' : guest ? 'Order room service or ask for help with your stay.' : stock ? 'Manage inventory through natural conversations.' : 'Manage your hotel through conversation.'}
       </p>}
       {actor?.role === 'guest' && guestMemory && <GuestMemory key={actor.id} memory={answer?.memory} />}
       {(liveCaptions || preview || transcript) && <div className="talk-transcript" aria-label="Your captions">
         <small>{liveCaptions || preview ? 'You · live preview' : 'You said'}</small>
         <p lang={replyLocales[replyLanguage]} aria-live="polite" aria-atomic="true">
           {preview || (liveCaptions ? (handsFree ? 'Listening… You can pause to think.' :
-            `Listening… The final transcript appears after ${reception ? 'Stop listening' : 'Done speaking'}.`) : transcript)}
+            `Listening… The final transcript appears after ${sharedWorkspace ? 'Stop listening' : 'Done speaking'}.`) : transcript)}
         </p>
         {!busy && !listening && !preview && transcript && <button className="talk-quiet" type="button" onClick={() => {
           endConversation();
@@ -592,19 +595,19 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, onAssistantAu
         <p className="talk-reply" aria-live="polite" lang={answer?.speechLocale?.split('-x-')[0]}>{busy ? 'Processing your request…' : answer?.spoken}</p>
       </div> :
         <div className="talk-shortcuts">
-          <button type="button" className={reception ? theme.button : undefined} onClick={() => worker ? void send({ transcript: 'What requests are waiting?' }) :
+          <button type="button" className={sharedWorkspace ? theme.button : undefined} onClick={() => worker ? void send({ transcript: 'What requests are waiting?' }) :
             isStaff ? void send({ transcript: 'What is low in stock?' }) : onNavigate('menu')}>
             {worker ? 'What requests are waiting?' : isStaff ? 'Check low stock' : 'Order room service'}
           </button>
-          <button type="button" className={reception ? theme.button : undefined} onClick={() => worker ? void send({ transcript: 'Which robots are available?' }) :
+          <button type="button" className={sharedWorkspace ? theme.button : undefined} onClick={() => worker ? void send({ transcript: 'Which robots are available?' }) :
             isStaff ? onNavigate(reception ? 'fleet' : 'queue') : void send({ transcript: 'Report a problem' })}>
             {worker ? 'Which robots are available?' : reception ? 'View fleet' : isStaff ? 'View order queue' : 'Report a problem'}
           </button>
         </div>}
-      {reception && !answer && !transcript && !preview && !listening && !busy && !liveNotice && <div className={styles.empty}>
+      {sharedWorkspace && !answer && !transcript && !preview && !listening && !busy && !liveNotice && <div className={styles.empty}>
         <Icon name="conversation" />
         <h3>Your conversation starts here.</h3>
-        <p>Speak to MAYA or select a quick action.</p>
+        <p>Speak to {worker ? 'the Worker Assistant' : assistant} or select a quick action.</p>
       </div>}
       {answer?.englishSpeech && answer.speechLocale && !speechVoice(answer.speechLocale) && <label>
         <input type="checkbox" checked={englishAudio} onChange={(event) => setEnglishAudio(event.target.checked)} /> Use English audio

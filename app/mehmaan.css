@@ -733,7 +733,7 @@ a:hover{color:var(--color-accent-700)}
   .ops-shell *, .ops-shell *::before, .ops-shell *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
 
-.workforce-toolbar, .workforce-inline, .workforce-urgent {
+.workforce-inline, .workforce-urgent {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -802,9 +802,6 @@ a:hover{color:var(--color-accent-700)}
   display: grid;
   gap: .6rem;
   padding: .8rem;
-  background: var(--ops-gradient);
-  color: var(--color-on-gradient);
-  border-color: transparent;
 }
 .worker-calendar-header { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .25rem; }
 .worker-calendar-header h2 { text-align: center; font-size: 1rem; margin: 0; color: inherit; }
@@ -836,8 +833,8 @@ a:hover{color:var(--color-accent-700)}
 .worker-calendar [data-status="completed"] { background: #72c9a7; }
 .worker-calendar [data-status="pending"] { background: #e5bd7b; }
 .worker-calendar [data-status="overdue"] { background: #f8a2ae; }
-.worker-calendar [data-status="scheduled"] { background: #a8b9ee; }
-.worker-calendar [data-status="shifts"] { background: #d7aae7; }
+.worker-calendar [data-status="scheduled"] { background: #9ed4ea; }
+.worker-calendar [data-status="shifts"] { background: var(--landing-surface); }
 .worker-calendar-legend { display: flex; flex-wrap: wrap; gap: .2rem .7rem; margin: 0; padding: 0; list-style: none; font-size: .66rem; }
 .worker-calendar-legend li { display: flex; align-items: center; gap: .3rem; }
 .worker-date-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin: 0; }
