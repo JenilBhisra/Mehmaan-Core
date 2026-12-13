@@ -267,4 +267,4 @@ Open http://127.0.0.1:3000/core (dev) or http://127.0.0.1:3056/core (judge) and 
 
 ## 22. Local Git commit hash
 
-Recorded in the follow-up line below after committing.
+UI redesign commit: `81bfd0f` (this hash line was added in a follow-up commit).
