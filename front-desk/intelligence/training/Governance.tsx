@@ -5,6 +5,7 @@ import Link from 'next/link';
 import ModelReport from './ModelReport';
 import { useLab } from './useLab';
 import { modelNames } from './contracts';
+import { Pill, Ring, Tag, humanize, statusTone, when } from '../ui';
 import css from './training.module.css';
 
 type Report = {
@@ -63,73 +64,112 @@ export default function Governance({ judge = false }: { judge?: boolean }) {
     } catch (failure) { setError((failure as Error).message); }
     finally { setBusy(false); }
   }
+  const backtestTop = backtest ? Math.max(backtest.mae, backtest.baselineMae, .001) : 1;
+  const metric = (label: string, value: string | null, note: string, empty: string) => <div className={css.tile} data-empty={value === null || undefined}>
+    <small>{label}</small><strong>{value ?? 'No observations'}</strong><span>{value === null ? empty : note}</span></div>;
   return <div className={css.lab}>
     {(error || labError) && <p role="alert" className={css.error}>{error || labError}</p>}
-    {notice && <p role="status">{notice}</p>}
+    {notice && <p role="status" className={css.notice}>{notice}</p>}
     <div className={css.grid}>
-      <section className={css.card} aria-label="Learning eligibility"><h2>Learning eligibility</h2>
-        {report ? <><p>{report.eligibility.basis}.</p><p>{report.eligibility.accepted} accepted, {report.eligibility.rejected} rejected.
+      <section className={css.card} aria-label="Learning eligibility"><div className={css.title}><h2>Learning eligibility</h2>
+        {report && <Pill tone={report.eligibility.ready ? 'good' : 'warn'}>{report.eligibility.ready ? 'Threshold met' : 'Insufficient evidence'}</Pill>}</div>
+        {report ? <><p>{report.eligibility.basis}.</p>
+          <div className={css.twoMeters}>{([['Accepted', report.eligibility.accepted, 'good'], ['Rejected', report.eligibility.rejected, 'bad']] as const).map(([label, value, tone]) =>
+            <div key={label}><Ring value={Math.min(value, report.eligibility.minimum_per_label)} max={report.eligibility.minimum_per_label} size={64}
+              tone={value >= report.eligibility.minimum_per_label ? 'good' : tone === 'good' ? 'teal' : 'warn'}
+              label={`${label}: ${value} of ${report.eligibility.minimum_per_label} required`}>{value}</Ring>
+              <span><b>{label}</b><small>{value} of {report.eligibility.minimum_per_label} required per label</small></span></div>)}</div>
+          <p>{report.eligibility.accepted} accepted, {report.eligibility.rejected} rejected.
           Minimum {report.eligibility.minimum_per_label} per label. {report.eligibility.ready ? 'Threshold met.' : 'Insufficient evidence.'}</p>
-          <p>{report.settings?.decision.reason ?? (report.settings?.enabled ? 'Waiting for scheduler.' : 'Automatic training is paused.')}</p>
+          <p className={css.schedule} data-enabled={Boolean(report.settings?.enabled)}><b>Automatic training · {report.settings?.enabled ? 'enabled' : 'paused'}</b>
+            {report.settings?.decision.reason ?? (report.settings?.enabled ? 'Waiting for scheduler.' : 'Automatic training is paused.')}
+            {report.settings?.decision.checked_at && <small> · checked {when(report.settings.decision.checked_at, 'relative')}</small>}</p>
+          <p className={css.note}>Meeting the evidence threshold does not start training by itself. The scheduler decision above also applies.</p>
           {report.scheduler_scope === 'demo' && <button disabled={busy} onClick={() =>
             void execute('governance', { action: report.settings?.enabled ? 'pause' : 'resume' })}>
             {report.settings?.enabled ? 'Pause automatic training' : 'Resume automatic training'}
           </button>}
           <details><summary>Evidence and eligibility policy</summary>
-            <ul>{report.eligibility.experience_counts.map(row => <li key={row.source + row.validation_status}>{row.source} · {row.validation_status} · {row.samples}</li>)}</ul>
-            <ul>{Object.entries(report.eligibility.exclusions).map(([key, value]) => <li key={key}>{key.replaceAll('_', ' ')} · {String(value)}</li>)}</ul>
-            <ul>{Object.entries(report.eligibility.excluded_families).map(([key, value]) => <li key={key}>{key} · {value}</li>)}</ul>
-          </details></> : <p>Loading eligibility…</p>}
+            <ul className={css.rows}>{report.eligibility.experience_counts.map(row => <li key={row.source + row.validation_status}>{row.source} · {row.validation_status} · {row.samples}</li>)}</ul>
+            <ul className={css.rows}>{Object.entries(report.eligibility.exclusions).map(([key, value]) => <li key={key}>{key.replaceAll('_', ' ')} · {String(value)}</li>)}</ul>
+            <ul className={css.rows}>{Object.entries(report.eligibility.excluded_families).map(([key, value]) => <li key={key}>{key} · {value}</li>)}</ul>
+          </details></> : <p className={css.emptyState}>Loading eligibility…</p>}
       </section>
-      <section className={css.card} aria-label="Model monitoring"><h2>Operational monitoring</h2>
-        {report && <><p>{report.monitoring.labeled} of {report.monitoring.predictions} shadow predictions linked to outcomes in {report.monitoring.window_days} days.</p>
-          <p>{report.monitoring.mae === null ? 'No labeled forecast error available.' : `Allocation MAE ${Number(report.monitoring.mae).toFixed(2)} units.`}</p>
-          <p>{report.monitoring.latency_ms === null ? 'No inference latency available.' : `Mean inference ${Number(report.monitoring.latency_ms).toFixed(1)} ms.`}</p>
+      <section className={css.card} aria-label="Model monitoring"><div className={css.title}><h2>Operational monitoring</h2>
+        {report && <Tag kind="predicted">{report.monitoring.window_days}-day window</Tag>}</div>
+        {report && <>
+          <div className={css.coverage}><Ring value={report.monitoring.labeled} max={Math.max(1, report.monitoring.predictions)} size={84} tone="teal"
+            label={`${report.monitoring.labeled} of ${report.monitoring.predictions} predictions linked to outcomes`}>
+            {report.monitoring.predictions ? Math.round(report.monitoring.labeled / report.monitoring.predictions * 100) + '%' : '—'}</Ring>
+            <p>{report.monitoring.labeled} of {report.monitoring.predictions} shadow predictions linked to outcomes in {report.monitoring.window_days} days.</p></div>
+          <div className={css.tiles}>
+            {metric('Forecast error', report.monitoring.mae === null ? null : Number(report.monitoring.mae).toFixed(2) + ' units', 'Allocation MAE · lower is better', 'No labeled forecast error available.')}
+            {metric('Inference latency', report.monitoring.latency_ms === null ? null : Number(report.monitoring.latency_ms).toFixed(1) + ' ms', 'Mean inference time', 'No inference latency available.')}
+            {metric('SKU mix drift', report.monitoring.drift.item_mix_distance === null ? null : report.monitoring.drift.item_mix_distance.toFixed(3),
+              'Total variation distance · 0 means identical mix', `Needs ${report.monitoring.drift.minimum_per_window} predictions in each 15-day window.`)}
+          </div>
+          <p>{report.monitoring.mae === null ? 'No labeled forecast error available.' : `Allocation MAE ${Number(report.monitoring.mae).toFixed(2)} units.`}
+            {' '}{report.monitoring.latency_ms === null ? 'No inference latency available.' : `Mean inference ${Number(report.monitoring.latency_ms).toFixed(1)} ms.`}</p>
           <p>SKU mix · {report.monitoring.drift.current} current and {report.monitoring.drift.reference} reference predictions.
             {report.monitoring.drift.item_mix_distance === null ? ` At least ${report.monitoring.drift.minimum_per_window} in each 15-day window are needed.` :
               ` Total variation distance ${report.monitoring.drift.item_mix_distance.toFixed(3)}.`}</p></>}
-        {backtest && <details><summary>Synthetic historical backtest</summary>
+        {!report && <p className={css.emptyState}>Loading monitoring…</p>}
+        {backtest && <details className={css.backtest}><summary><span>Synthetic historical backtest</span><small>Demand model versus seven-day mean · lower error wins</small></summary>
+          <div className={css.duel} role="img" aria-label={`Model MAE ${backtest.mae.toFixed(2)} units versus seven-day mean MAE ${backtest.baselineMae.toFixed(2)} units. Lower is better.`}>
+            {([['Demand model', backtest.mae, 'var(--teal)'], ['Seven-day mean baseline', backtest.baselineMae, '#a9a698']] as const).map(([label, value, color]) =>
+              <div key={label} data-winner={value === Math.min(backtest.mae, backtest.baselineMae) || undefined}><span>{label}</span>
+                <div><i style={{ width: value / backtestTop * 100 + '%', background: color }} /></div><strong>{value.toFixed(2)} <small>units MAE</small></strong></div>)}
+            <p className={css.axisNote}>Mean absolute error per SKU-day · zero-based scale · ↓ lower is better</p>
+          </div>
+          <p className={css.verdict} data-good={backtest.mae < backtest.baselineMae}>{backtest.mae < backtest.baselineMae ?
+            `The demand model had ${(backtest.baselineMae - backtest.mae).toFixed(2)} units lower error than the baseline on this replay.` :
+            backtest.mae > backtest.baselineMae ? `The seven-day mean baseline had ${(backtest.mae - backtest.baselineMae).toFixed(2)} units lower error than the model on this replay.` :
+              'Model and baseline had the same error on this replay.'}</p>
           <p>{backtest.count} replayed SKU-days · Model MAE {backtest.mae.toFixed(2)} units · Seven-day allocation mean MAE {backtest.baselineMae.toFixed(2)} units.</p>
           <p>Saved judge rehearsal · Demand sandbox inference compared with earlier synthetic allocation records.</p></details>}
       </section>
     </div>
-    <section className={css.card} aria-label="Model decisions"><h2>Model decisions</h2>
-      <Link href="/core/evolution">Inspect model lineage</Link>
-      <label>Rejection reason <input value={reason} maxLength={240} onChange={event => setReason(event.target.value)} /></label>
-      {data?.models.map(model => <details key={model.model_id} className={css.version}>
-        <summary>{modelNames[model.model_task]} v{model.version} · {model.status}
-          {model.artifact_ready === undefined ? '' : model.artifact_ready ? ' · Artifact verified' : ' · Artifact unavailable'}</summary>
+    <section className={css.card} aria-label="Model decisions"><div className={css.title}><div><h2>Model decisions</h2>
+      <p>Approval and activation change which model serves predictions. Rejection and rollback are recorded in the governance audit.</p></div>
+      <Link href="/core/evolution" className={css.link}>Inspect model lineage →</Link></div>
+      <label className={css.reason}>Rejection reason <input value={reason} maxLength={240} placeholder="Required for rejection (at least 3 characters)" onChange={event => setReason(event.target.value)} /></label>
+      <div className={css.decisions}>{data?.models.map(model => <details key={model.model_id} className={css.version} data-status={model.status}>
+        <summary><b>{modelNames[model.model_task]} v{model.version}</b> <Pill tone={statusTone(model.status)}>{model.status}</Pill>
+          {model.artifact_ready !== undefined && <Pill tone={model.artifact_ready ? 'good' : 'bad'}>{model.artifact_ready ? 'Artifact verified' : 'Artifact unavailable'}</Pill>}</summary>
         <ModelReport report={model.evaluation_metrics} />
         <div className={css.controls}>
-          {model.status === 'candidate' && model.evaluation_metrics.passed && <button disabled={busy}
+          {model.status === 'candidate' && model.evaluation_metrics.passed && <button className={css.primary} disabled={busy}
             onClick={() => void execute('lab/models', { model_id: model.model_id, version: model.version, action: 'approve' })}>Approve</button>}
-          {['candidate', 'approved'].includes(model.status) && <button disabled={busy || reason.trim().length < 3}
+          {['candidate', 'approved'].includes(model.status) && <button className={css.danger} disabled={busy || reason.trim().length < 3}
             onClick={() => void execute('lab/models', { model_id: model.model_id, version: model.version, action: 'reject', reason: reason.trim() })}>Reject</button>}
-          {model.status === 'approved' && <button disabled={busy}
+          {model.status === 'approved' && <button className={css.primary} disabled={busy}
             onClick={() => void execute('lab/models', { model_id: model.model_id, version: model.version, action: 'activate' })}>Activate</button>}
-          {model.status === 'active' && model.previous_model_id && <button disabled={busy}
+          {model.status === 'active' && model.previous_model_id && <button className={css.danger} disabled={busy}
             onClick={() => void execute('lab/models', { model_id: model.model_id, version: model.version, action: 'rollback' })}>Roll back</button>}
           <button disabled={busy} onClick={() => void execute('lab/jobs', { key: crypto.randomUUID(), kind: 'evaluation',
             model_id: model.model_id, version: model.version })}>Queue validation evaluation</button>
         </div>
-      </details>)}
-      {!data?.models.length && <p>No model versions recorded in this scope.</p>}
+      </details>)}</div>
+      {!data?.models.length && <p className={css.emptyState}>No model versions recorded in this scope.</p>}
     </section>
     <div className={css.grid}>
-      <section className={css.card} aria-label="Failed memory cleanup"><h2>Failed memory cleanup</h2>
-        {report?.cleanup.length ? report.cleanup.map(job => <div key={job.event_id}><p>{job.retry_count} attempts · {job.event_id}</p>
+      <section className={css.card} aria-label="Failed memory cleanup"><div className={css.title}><h2>Failed memory cleanup</h2>
+        <Pill tone={report?.cleanup.length ? 'bad' : 'good'}>{report?.cleanup.length ?? 0} terminal</Pill></div>
+        {report?.cleanup.length ? report.cleanup.map(job => <div key={job.event_id} className={css.failure}><p>{job.retry_count} attempts · {job.event_id}</p>
           <button disabled={busy} onClick={() => void execute('governance', { action: 'recover_cleanup', event_id: job.event_id })}>Requeue cleanup</button></div>) :
-          <p>No terminal cleanup failures in this scope.</p>}
+          <p className={css.emptyState}>No terminal cleanup failures in this scope.</p>}
       </section>
-      <section className={css.card} aria-label="Training failures"><h2>Training failures</h2>
+      <section className={css.card} aria-label="Training failures"><div className={css.title}><h2>Training failures</h2>
+        <Pill tone={data?.jobs.some(job => job.status === 'failed') ? 'bad' : 'good'}>{data?.jobs.filter(job => job.status === 'failed').length ?? 0} failed</Pill></div>
         {data?.jobs.some(job => job.status === 'failed') ? data.jobs.filter(job => job.status === 'failed').map(job =>
-          <p key={job.job_id}>{job.kind} · {job.result.reason ?? job.stage} · {job.attempts} attempts</p>) : <p>No recent failed jobs.</p>}
+          <p key={job.job_id} className={css.failure}>{job.kind} · {job.result.reason ?? job.stage} · {job.attempts} attempts</p>) : <p className={css.emptyState}>No recent failed jobs.</p>}
       </section>
     </div>
-    <section className={css.card} aria-label="Governance audit"><h2>Governance audit</h2>
-      {report?.audit.length ? <ul>{report.audit.map((row, index) => <li key={row.occurred_at + index}>
-        {row.action.replaceAll('_', ' ')} · {row.model_version ? `v${row.model_version}` : row.resource_ref} · {row.reason} · {new Date(row.occurred_at).toLocaleString()}
-      </li>)}</ul> : <p>No governance decisions recorded.</p>}
+    <section className={css.card} aria-label="Governance audit"><div className={css.title}><div><h2>Governance audit</h2><p>Recorded model and learning decisions, newest first.</p></div></div>
+      {report?.audit.length ? <ol className={css.audit}>{report.audit.map((row, index) => <li key={row.occurred_at + index} data-action={row.action}>
+        <time dateTime={row.occurred_at}>{new Date(row.occurred_at).toLocaleString()}</time>
+        <span><b>{humanize(row.action)}</b> · {row.model_version ? `v${row.model_version}` : row.resource_ref} · {row.reason}</span>
+      </li>)}</ol> : <p className={css.emptyState}>No governance decisions recorded.</p>}
     </section>
   </div>;
 }

@@ -23,7 +23,7 @@ export function mountNeuralScene(host: HTMLDivElement, select: (id: Module) => v
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const pointer = new T.Vector2(), ray = new T.Raycaster();
   const projected = new T.Vector3();
-  const geometry = new T.SphereGeometry(.23, 18, 12);
+  const geometry = new T.SphereGeometry(.27, 18, 12);
   const pulseGeometry = new T.SphereGeometry(.085, 10, 8);
   const labels = new Map<Module, HTMLSpanElement>();
   const curves = new Map<Module, T.QuadraticBezierCurve3>();
@@ -110,6 +110,13 @@ export function mountNeuralScene(host: HTMLDivElement, select: (id: Module) => v
     focus(id: Module | null) {
       target = id ? new T.Vector3(...modules[id].position).multiplyScalar(.42) : center.clone();
       if (!id) camera.position.copy(initialView);
+      // Presentation only: emphasise the focused subsystem and soften the others.
+      for (const node of nodes) {
+        const focused = !id || node.userData.id === id;
+        node.scale.setScalar(id && node.userData.id === id ? 1.7 : 1);
+        node.material.opacity = focused ? .9 : .35;
+        labels.get(node.userData.id)!.style.opacity = focused ? '1' : '.4';
+      }
     },
     pulse(events: Activity[]) {
       for (const id of events.flatMap(eventModules)) {

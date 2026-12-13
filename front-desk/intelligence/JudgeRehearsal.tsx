@@ -34,13 +34,13 @@ export default function JudgeRehearsal() {
     ['Orders at verification', run.orders], ['Service requests at verification', run.requests],
   ] as const;
   return <details className={css.sourceMonitor} onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>Judge rehearsal</summary>
+    <summary><span>Judge rehearsal</span><small>Preparation record and checkpoint counts</small></summary>
     <p>{failed ? 'The preparation record is unavailable.' : !run ? 'Loading preparation record…' :
       run.verifiedAt ? `Verified ${new Date(run.verifiedAt).toLocaleString()}` : run.startedAt ?
         `Preparation started ${new Date(run.startedAt).toLocaleString()}. The counts below reflect the last saved checkpoint.` :
         'Run npm run judge:prepare in a second terminal to prepare this hotel.'}</p>
-    {counts && <dl>{counts.filter(([, value]) => value !== undefined).map(([name, value]) =>
-      <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>}
+    {counts && <dl className={css.facts}>{counts.filter(([, value]) => value !== undefined).map(([name, value]) =>
+      <div key={name}><dt>{name}</dt><dd>{typeof value === 'number' ? value.toLocaleString('en-IN') : value}</dd></div>)}</dl>}
     {run?.trace && <p>Verified PAL correlation <code>{run.trace}</code></p>}
     <p><Link href="/core">Open recorded activity</Link> · <Link href="/core/digital-twin">Open saved comparisons or run a new scenario</Link></p>
   </details>;

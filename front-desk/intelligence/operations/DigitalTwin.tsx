@@ -1,9 +1,10 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import type { Room } from '../../../lib/hotel/layout';
 import { readCore } from '../useActivity';
+import { Pill, Stack, Tag, fmt, when } from '../ui';
 import css from './operations.module.css';
 
 const Hotel = dynamic(() => import('../../CanonicalHotelView'), { ssr: false });
@@ -46,6 +47,14 @@ const metrics = [
   ['restock_orders', 'Restock lots ordered'], ['restock_threshold', 'Restock threshold (units)'],
 ] as const;
 
+// Direction of improvement for the headline comparison. Metrics absent here are shown without a judgement.
+const headline: [key: string, label: string, better: 'higher' | 'lower', unit: string][] = [
+  ['completed', 'Completed requests', 'higher', ''], ['stockouts', 'Stockout requests', 'lower', ''],
+  ['unfulfilled', 'Unfulfilled requests', 'lower', ''], ['average_wait', 'Average wait', 'lower', ' min'],
+  ['p95_wait', 'P95 wait', 'lower', ' min'], ['cleaning_completed', 'Housekeeping completed', 'higher', ''],
+];
+const statusColors: Record<string, string> = { occupied: 'var(--ocean)', available: 'var(--good)', reserved: 'var(--gold)', cleaning: 'var(--copper)', maintenance: 'var(--bad)' };
+
 function formatMetric(key: string, value: unknown) {
   if (typeof value !== 'number') return 'Unavailable';
   return key === 'worker_utilization' ? (value * 100).toFixed(1) + '%' : String(value);
@@ -59,6 +68,7 @@ export default function DigitalTwin() {
   const [frame, setFrame] = useState<number>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [playing, setPlaying] = useState(false);
   const request = useRef<AbortController | null>(null);
   const retry = useRef<{ key: string; config: Config } | null>(null);
   useEffect(() => {
@@ -113,11 +123,28 @@ export default function DigitalTwin() {
   const roomStatus = result && { ...result.initial_rooms,
     ...Object.fromEntries(events.slice(0, selection).map(({ room, status }) => [room, status])) };
   const event = events[selection - 1];
+  const statusCounts = roomStatus ? Object.entries(Object.values(roomStatus).reduce<Record<string, number>>((counts, status) =>
+    ({ ...counts, [status]: (counts[status] ?? 0) + 1 }), {})) : [];
+  // Replays the recorded simulated room events one by one. It never generates new events.
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setInterval(() => setFrame(current => {
+      const next = (current ?? 0) + 1;
+      if (next >= events.length) setPlaying(false);
+      return Math.min(next, events.length);
+    }), 140);
+    return () => clearInterval(timer);
+  }, [playing, events.length]);
+  const number = (outcome: Outcome | undefined, key: string) => typeof outcome?.[key] === 'number' ? outcome[key] as number : null;
 
   return <div className={css.twin}>
+    <div className={css.twinTop}>
     <section className={css.scenario} aria-label="What-if controls">
-      <h2>What-if scenarios</h2>
-      <p>Compare two policies using the same synthetic workload. Runs use the 24-room property and isolated resources.</p>
+      <div className={css.head}><div><h2>What-if scenarios</h2>
+        <p>Compare two policies using the same synthetic workload. Runs use the 24-room property and isolated resources.</p></div><Tag kind="simulated" /></div>
+      <div className={css.quick} aria-label="Scenario presets">{Object.entries(scenarios).map(([id, { title }]) =>
+        <button type="button" key={id} aria-pressed={config.scenario === id} disabled={busy}
+          onClick={() => setConfig({ ...defaults, ...scenarios[id].inputs, scenario: id })}>{title}</button>)}</div>
       <form onSubmit={submit}>
         <label>Scenario<select value={config.scenario} disabled={busy} onChange={e => {
           const scenario = e.target.value;
@@ -135,44 +162,75 @@ export default function DigitalTwin() {
         <div className={css.scenarioActions}>
           <button type="submit" disabled={busy}>{busy ? 'Working…' : 'Run comparison'}</button>
           <button type="button" disabled={busy} onClick={() => {
-            setConfig(defaults); setRun(undefined); setPolicy('assisted'); setFrame(undefined); setMessage('');
+            setConfig(defaults); setRun(undefined); setPolicy('assisted'); setFrame(undefined); setMessage(''); setPlaying(false);
           }}>Reset</button>
         </div>
       </form>
-      {runs.length > 0 && <label>Saved runs<select disabled={busy} value={run?.simulation_id ?? ''}
-        onChange={e => { if (e.target.value) void open(e.target.value); }}>
+      {runs.length > 0 && <label className={css.saved}>Saved runs<select disabled={busy} value={run?.simulation_id ?? ''}
+        onChange={e => { if (e.target.value) { setPlaying(false); void open(e.target.value); } }}>
         <option value="">Choose a run</option>
         {runs.map(row => <option key={row.simulation_id} value={row.simulation_id}>
           {scenarios[row.config.scenario]?.title} · {new Date(row.created_at).toLocaleString()} · {row.status}
         </option>)}
       </select></label>}
-      <p role="status">{message || (busy ? 'Waiting for the scenario service.' :
+      <p role="status" className={css.message}>{message || (busy ? 'Waiting for the scenario service.' :
         result ? 'Results saved. Use the timeline to inspect simulated room changes.' : '')}</p>
     </section>
-    <section className={css.scenario} aria-label="Simulated hotel view">
-      {result && <>
-        <label>Timeline policy<select value={policy} onChange={e => { setPolicy(e.target.value as Policy); setFrame(undefined); }}>
+    <section className={`${css.scenario} ${css.viewer}`} aria-label="Simulated hotel view">
+      <div className={css.head}><div><h2>Simulated hotel</h2>
+        <p>{result ? `${policy === 'assisted' ? 'CORE-assisted' : 'Baseline'} policy · room states after each simulated event` : 'Choose a saved run or run a comparison to replay room changes.'}</p></div>
+        {result && <Pill tone="info">{selection} / {events.length} events</Pill>}</div>
+      {result && <div className={css.player}>
+        <label>Timeline policy<select value={policy} onChange={e => { setPolicy(e.target.value as Policy); setFrame(undefined); setPlaying(false); }}>
           <option value="assisted">CORE-assisted</option><option value="baseline">Baseline</option>
         </select></label>
-        <label>Room event {selection} of {events.length}
+        <button type="button" className={css.play} disabled={!events.length} aria-pressed={playing}
+          onClick={() => { if (!playing && selection >= events.length) setFrame(0); setPlaying(!playing); }}>
+          {playing ? 'Pause replay' : selection >= events.length ? 'Replay from start' : 'Play replay'}</button>
+        <label className={css.scrub}>Room event {selection} of {events.length}
           <input type="range" min="0" max={events.length} step="1" value={selection}
-            disabled={!events.length} onChange={e => setFrame(e.target.valueAsNumber)} />
+            style={{ '--p': events.length ? selection / events.length : 0 } as CSSProperties}
+            disabled={!events.length} onChange={e => { setPlaying(false); setFrame(e.target.valueAsNumber); }} />
         </label>
-        <output>{event ? `Minute ${event.minute} · Room ${event.room} · ${event.status}` : 'Initial room state'}</output>
-      </>}
+        <output key={selection}>{event ? `Minute ${event.minute} · Room ${event.room} · ${event.status}` : 'Initial room state'}</output>
+      </div>}
+      {statusCounts.length > 0 && <Stack label="Simulated room states" parts={statusCounts.map(([status, count]) =>
+        ({ label: status, value: count, color: statusColors[status] ?? 'var(--muted)' }))} />}
       <Hotel status={roomStatus} />
       {roomStatus && <details><summary>Room status list</summary>
-        <ul className={css.simulatedRooms}>{Object.entries(roomStatus).map(([room, status]) => <li key={room}>Room {room} · {status}</li>)}</ul>
+        <ul className={css.simulatedRooms}>{Object.entries(roomStatus).map(([room, status]) => <li key={room} data-status={status}
+          style={{ '--c': statusColors[status] ?? 'var(--muted)' } as CSSProperties}>Room {room} · {status}</li>)}</ul>
       </details>}
     </section>
-    {result && run && <section className={css.scenario} aria-label="Scenario results">
-      <h2>{scenarios[run.config.scenario]?.title} results</h2>
+    </div>
+    {result && run && <section className={`${css.scenario} ${css.results}`} key={run.simulation_id} aria-label="Scenario results">
+      <div className={css.head}><div><h2>{scenarios[run.config.scenario]?.title} results</h2>
+        <p>Simulated outcomes for {fmt(result.workload_events)} shared workload events · run {when(run.created_at)} · not physical robot telemetry</p></div>
+        <span className={css.legendRow}><i data-policy="baseline" />Baseline <i data-policy="assisted" />CORE-assisted <Tag kind="simulated" /></span></div>
+      <div className={css.comparison}>{headline.map(([key, label, better, unit]) => {
+        const base = number(result.baseline, key), assisted = number(result.assisted, key);
+        if (base === null && assisted === null) return null;
+        const top = Math.max(1e-9, base ?? 0, assisted ?? 0, key === 'completed' ? number(result.baseline, 'requests') ?? 0 : 0);
+        const delta = base !== null && assisted !== null ? assisted - base : null;
+        const improved = delta === null || delta === 0 ? null : better === 'higher' ? delta > 0 : delta < 0;
+        return <article key={key} data-improved={improved === null ? undefined : improved}>
+          <h3>{label}<small>{better === 'higher' ? '↑ higher is better' : '↓ lower is better'}</small></h3>
+          <div className={css.pair}>
+            {([['Baseline', base, 'baseline'], ['CORE-assisted', assisted, 'assisted']] as const).map(([name, value, kind]) => <div key={kind}>
+              <span>{name}</span><div><i data-policy={kind} style={{ width: (value ?? 0) / top * 100 + '%' }} /></div>
+              <b>{formatMetric(key, value)}{value !== null && unit}{key === 'completed' && typeof result[kind].requests === 'number' ? <small> / {String(result[kind].requests)}</small> : null}</b></div>)}
+          </div>
+          {delta !== null && <p className={css.delta}>{delta === 0 ? 'No change' : `${delta > 0 ? '+' : ''}${Number.isInteger(delta) ? delta : delta.toFixed(1)}${unit}`}
+            {improved !== null && <span>{improved ? ' · improvement with CORE assistance' : ' · baseline performed better'}</span>}</p>}
+        </article>;
+      })}</div>
+      <details open><summary>All simulated metrics</summary>
       <div className={css.resultTable}><table>
         <caption>Simulated outcomes for {result.workload_events} shared workload events</caption>
         <thead><tr><th scope="col">Metric</th><th scope="col">Baseline</th><th scope="col">CORE-assisted</th></tr></thead>
         <tbody>{metrics.map(([key, label]) => <tr key={key}><th scope="row">{label}</th>
           <td>{formatMetric(key, result.baseline[key])}</td><td>{formatMetric(key, result.assisted[key])}</td></tr>)}</tbody>
-      </table></div>
+      </table></div></details>
       <details><summary>Evidence and assumptions</summary>
         <p>{run.engine_version} · Seed {run.config.seed} · Simulated evidence</p>
         <p className={css.workloadDigest}>Workload SHA-256 <code>{result.workload_digest}</code></p>

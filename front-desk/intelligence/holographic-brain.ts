@@ -23,7 +23,7 @@ const shellFragment = `
     float rim = pow(1. - facing, 3.);
     float key = max(0., dot(normal, normalize(vec3(-.6, .85, .3))));
     float fill = max(0., dot(normal, normalize(vec3(.8, .1, .25))));
-    vec3 violet = mix(vec3(.28, .57, 1.), vec3(1., .39, .83), smoothstep(-1.9, 2., p.x));
+    vec3 violet = mix(vec3(.18, .64, .62), vec3(.96, .69, .40), smoothstep(-1.9, 2., p.x));
     vec3 color = violet * (.15 + key * .34 + fill * .18 + rim * .68);
     gl_FragColor = vec4(color, .55 + rim * .35);
     #include <colorspace_fragment>
@@ -86,14 +86,14 @@ function addFibers(root: T.Group) {
   }
   const geometry = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(segments, 3));
   root.add(new T.LineSegments(geometry, new T.LineBasicMaterial({
-    color: '#d9a3ff', transparent: true, opacity: .27, blending: T.AdditiveBlending, depthWrite: false,
+    color: '#bfe9dc', transparent: true, opacity: .27, blending: T.AdditiveBlending, depthWrite: false,
   })));
 }
 
 function addStardust(root: T.Group, surfaces: T.BufferGeometry[]) {
   const positions: number[] = [], colors: number[] = [];
-  const blue = new T.Color('#79caff');
-  const pink = new T.Color('#f5afff');
+  const blue = new T.Color('#7fe0d0');
+  const pink = new T.Color('#f2c27a');
   const point = new T.Vector3(), normal = new T.Vector3(), tint = new T.Color();
   for (const geometry of surfaces) {
     const samples = geometry.getAttribute('position');

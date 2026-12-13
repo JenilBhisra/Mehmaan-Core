@@ -1,14 +1,14 @@
 export const modules = {
-  vaani: { label: 'VAANI', color: '#22d3ee', position: [-4, 2, 0], status: 'Guest operations' },
-  maya: { label: 'MAYA', color: '#f472b6', position: [-4.5, -.9, 1], status: 'Reception operations' },
-  worker: { label: 'Worker', color: '#7dd3fc', position: [-2.6, -2.7, 0], status: 'Service operations' },
-  robotics: { label: 'Robotics', color: '#38bdf8', position: [3.6, -2.2, 1], status: 'Mission telemetry' },
-  learning: { label: 'Learning', color: '#34d399', position: [4.4, .1, .6], status: 'Dataset, training and evaluation activity' },
-  memory: { label: 'Memory', color: '#a78bfa', position: [3.5, 2.5, -.7], status: 'Scoped memory activity' },
-  prediction: { label: 'Prediction', color: '#fbbf24', position: [0, 3.2, -1.9], status: 'Recorded model inference' },
-  planning: { label: 'Planning', color: '#b8a3fb', position: [-1.4, 3.8, .6], status: 'Recorded PAL proposals and outcomes' },
-  governance: { label: 'Governance', color: '#b8a3fb', position: [3.8, 3.6, -1.2], status: 'Recorded model and learning decisions' },
-  simulation: { label: 'Digital Twin', color: '#9ee9de', position: [1, -3.4, -.9], status: 'Completed operational scenarios' },
+  vaani: { label: 'VAANI', color: '#2bb5a8', position: [-4, 2, 0], status: 'Guest operations' },
+  maya: { label: 'MAYA', color: '#e0798f', position: [-4.5, -.9, 1], status: 'Reception operations' },
+  worker: { label: 'Worker', color: '#6a9fd8', position: [-2.6, -2.7, 0], status: 'Service operations' },
+  robotics: { label: 'Robotics', color: '#4c86b8', position: [3.6, -2.2, 1], status: 'Mission telemetry' },
+  learning: { label: 'Learning', color: '#5fbf88', position: [4.4, .1, .6], status: 'Dataset, training and evaluation activity' },
+  memory: { label: 'Memory', color: '#a58bd6', position: [3.5, 2.5, -.7], status: 'Scoped memory activity' },
+  prediction: { label: 'Prediction', color: '#e0ac45', position: [0, 3.2, -1.9], status: 'Recorded model inference' },
+  planning: { label: 'Planning', color: '#d08a5c', position: [-1.4, 3.8, .6], status: 'Recorded PAL proposals and outcomes' },
+  governance: { label: 'Governance', color: '#c76b6b', position: [3.8, 3.6, -1.2], status: 'Recorded model and learning decisions' },
+  simulation: { label: 'Digital Twin', color: '#8fcfbf', position: [1, -3.4, -.9], status: 'Completed operational scenarios' },
 } as const;
 export type Module = keyof typeof modules;
 export type Activity = {

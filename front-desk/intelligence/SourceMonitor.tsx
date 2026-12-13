@@ -5,6 +5,7 @@ import type { OperationsReport } from '../../lib/intelligence/operations';
 import type { Health, Summary } from './contracts';
 import type { Lab } from './training/contracts';
 import { readCore } from './useActivity';
+import { Pill, statusTone } from './ui';
 import css from './core.module.css';
 
 type Source = [name: string, status: string, evidence: string];
@@ -78,10 +79,12 @@ export default function SourceMonitor({ health, offline, hotel }: { health: Heal
     ['Experience collector', offline ? 'Unknown' : health?.worker ?? 'Checking', 'Last heartbeat · ' + recorded(health?.lastHeartbeat)],
     ...sources,
   ];
+  const healthy = rows.filter(([, status]) => statusTone(status) === 'good').length;
   return <details className={css.sourceMonitor} onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>Data source monitor</summary>
-    <dl>{rows.map(([name, status, evidence]) => <div key={name}>
-      <dt>{name} <strong>{status}</strong></dt><dd>{evidence}</dd>
-    </div>)}</dl>
+    <summary><span>Data source monitor</span>
+      <small>{open ? `${healthy} of ${rows.length} sources reporting healthy` : 'CORE API, PostgreSQL, collector, registry, artifacts, memory and scenarios'}</small></summary>
+    {open && <dl className={css.sources}>{rows.map(([name, status, evidence]) => <div key={name}>
+      <dt>{name} <Pill tone={statusTone(status)}>{status}</Pill></dt><dd>{evidence}</dd>
+    </div>)}</dl>}
   </details>;
 }

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { eventModules, modules, type Activity, type Module } from './contracts';
+import { humanize } from './ui';
 import css from './core.module.css';
 
 export default function ActivityPanel({ events, selected, select, transport, judge }: {
@@ -14,13 +15,15 @@ export default function ActivityPanel({ events, selected, select, transport, jud
     && (!filters.category || event.type.startsWith(filters.category + '.'))
     && (!filters.status || event.status === filters.status)
     && event.correlation.includes(filters.trace.trim().toLowerCase())).slice(-45).reverse();
+  const sourceLabel = (value: string) => judge && value === 'real' ? 'Rehearsal application activity' : value;
   const filter = (field: 'source' | 'category' | 'status', values: string[]) =>
     <select aria-label={field} value={filters[field]} onChange={event => setFilters({ ...filters, [field]: event.target.value })}>
       <option value="">{field[0].toUpperCase() + field.slice(1)}</option>
-      {values.map(value => <option key={value} value={value}>{judge && value === 'real' ? 'Rehearsal application activity' : value}</option>)}
+      {values.map(value => <option key={value} value={value}>{sourceLabel(value)}</option>)}
     </select>;
+  const state = paused ? 'Paused' : transport;
   return <section className={css.activity} aria-label="Live activity">
-    <header><div><h2>Live activity</h2><span>{paused ? 'Paused' : transport}</span></div>
+    <header><div><h2>Live activity</h2><span data-live={state === 'Live'}>{state}</span></div>
       <button onClick={() => setPaused(paused ? null : events)}>{paused ? 'Resume' : 'Pause'}</button></header>
     <div className={css.filters}>
       <input aria-label="Correlation ID" placeholder="Search correlation ID" value={filters.trace}
@@ -33,16 +36,19 @@ export default function ActivityPanel({ events, selected, select, transport, jud
     {selected && <button className={css.clear} onClick={() => select(null)}>{modules[selected].label} · Clear filter</button>}
     <div className={css.feed}>
       {!rows.length && <p className={css.empty}>{events.length ? 'No activity matches these filters.' : 'Waiting for recorded activity.'}</p>}
-      {rows.map(event => <details key={event.id} data-event={event.type}>
-        <summary><i style={{ background: modules[event.subsystem]?.color ?? '#a78bfa' }} />
-          <span><strong>{event.type.replace(/[._]/g, ' ')}</strong><small>{modules[event.subsystem]?.label} · {judge && event.source === 'real' ? 'Rehearsal application activity' : event.source} · {event.status}</small></span>
-          <time dateTime={event.time}>{new Date(event.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time>
-        </summary>
-        <div className={css.detail}><span>{event.live ? 'Received live' : 'History'} · {event.units} unit(s)</span>
-          <code>{event.correlation}</code>{event.causation && <code>Evidence {event.causation}</code>}
-          {modules[event.subsystem] && <button onClick={() => select(event.subsystem)}>Focus subsystem</button>}
-        </div>
-      </details>)}
+      {rows.map(event => {
+        const color = modules[event.subsystem]?.color ?? 'var(--muted)';
+        return <details key={event.id} data-event={event.type}>
+          <summary><i style={{ background: color }} />
+            <span><strong>{humanize(event.type)}</strong><small>{modules[event.subsystem]?.label} · {sourceLabel(event.source)} · {event.status}</small></span>
+            <time dateTime={event.time}>{new Date(event.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time>
+          </summary>
+          <div className={css.detail}><span>{event.live ? 'Received live' : 'History'} · {event.units} unit(s) · {new Date(event.time).toLocaleString()}</span>
+            <span>Correlation <code>{event.correlation}</code></span>{event.causation && <code>Evidence {event.causation}</code>}
+            {modules[event.subsystem] && <button onClick={() => select(event.subsystem)}>Focus subsystem</button>}
+          </div>
+        </details>;
+      })}
     </div>
   </section>;
 }

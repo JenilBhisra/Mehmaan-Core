@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { MemoryRow } from '../../../lib/intelligence/memory/contracts';
+import css from './explorer.module.css';
 
 export const colors: Record<string, string> = {
-  consent: '#a8b3ce', preference: '#ba9cf9', episodic: '#62b9e5', procedural: '#e0b672',
-  semantic: '#7fd7bc', operational: '#ec9ab3', evidence: '#798dad',
+  consent: '#c9c3b3', preference: '#e8b04f', episodic: '#6fb5e0', procedural: '#e58f6f',
+  semantic: '#7fd7bc', operational: '#e0798f', evidence: '#8a9b98',
 };
 export const title = (row: MemoryRow) => {
   if (row.type === 'preference') return `Preferred ${row.content.kind === 'item' ? 'item' : 'language'} · ${row.content.value}`;
@@ -31,15 +32,21 @@ export function mountGraph(host: HTMLDivElement, select: (id: string) => void, h
   controls.minDistance = 3;
   controls.maxDistance = 28;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const geometry = new THREE.IcosahedronGeometry(.23, 1);
+  const geometry = new THREE.IcosahedronGeometry(.3, 2);
+  const labels = new Map<string, HTMLSpanElement>();
+  const projected = new THREE.Vector3();
+  let extent = 2;
+  let interacted = false;
+  const halo = new THREE.Mesh(new THREE.RingGeometry(.5, .58, 40), new THREE.MeshBasicMaterial({ color: '#f4efe6', transparent: true, opacity: .9, side: THREE.DoubleSide }));
+  halo.visible = false;
   const materials = new Map<string, THREE.MeshBasicMaterial>();
   function material(type: string) {
     const color = colors[type] ?? '#a8b3ce';
     if (!materials.has(type)) materials.set(type, new THREE.MeshBasicMaterial({ color }));
     return materials.get(type)!;
   }
-  const edgeMaterial = new THREE.LineBasicMaterial({ color: '#405575', transparent: true, opacity: .62 });
-  const pulseMaterial = new THREE.LineBasicMaterial({ color: '#cebafa', transparent: true, opacity: .9 });
+  const edgeMaterial = new THREE.LineBasicMaterial({ color: '#5f8f88', transparent: true, opacity: .7 });
+  const pulseMaterial = new THREE.LineBasicMaterial({ color: '#f2c27a', transparent: true, opacity: .95 });
   const nodes = new Map<string, THREE.Mesh>();
   const pulse = new Map<string, number>();
   const prior = new Map<string, string>();
@@ -55,7 +62,7 @@ export function mountGraph(host: HTMLDivElement, select: (id: string) => void, h
   scene.add(edgeLine);
   const origin = new THREE.Mesh(geometry, material('consent'));
   origin.scale.setScalar(1.6);
-  scene.add(origin);
+  scene.add(origin, halo);
   const ray = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let selected = '';
@@ -93,7 +100,16 @@ export function mountGraph(host: HTMLDivElement, select: (id: string) => void, h
       if (step === 1) focus = undefined;
       controls.update();
     }
+    if (halo.visible) halo.lookAt(camera.position);
     renderer.render(scene, camera);
+    const width = host.clientWidth, height = host.clientHeight;
+    for (const [key, span] of labels) {
+      const node = nodes.get(key);
+      if (!node) continue;
+      projected.copy(node.position).project(camera);
+      span.style.transform = `translate3d(${(projected.x + 1) * width / 2}px,${(1 - projected.y) * height / 2 + 16}px,0) translateX(-50%)`;
+      span.dataset.selected = String(key === selected);
+    }
     renderer.domElement.dataset.drawCount = String(++renderCount);
     if (focus || pulse.size) schedule();
   }
@@ -115,7 +131,8 @@ export function mountGraph(host: HTMLDivElement, select: (id: string) => void, h
 
   const reset = () => {
     focus = undefined;
-    camera.position.set(0, 2.8, 12);
+    const distance = Math.min(14, Math.max(5, extent * 2.7 + 1.5));
+    camera.position.set(0, distance * .22, distance);
     controls.target.set(0, 0, 0);
     controls.update();
     schedule();
@@ -128,7 +145,7 @@ export function mountGraph(host: HTMLDivElement, select: (id: string) => void, h
     return ray.intersectObjects([...nodes.values()])[0]?.object.userData;
   }
   let down: [number, number] | undefined;
-  const start = (event: PointerEvent) => { down = [event.clientX, event.clientY]; focus = undefined; };
+  const start = (event: PointerEvent) => { down = [event.clientX, event.clientY]; focus = undefined; interacted = true; };
   const end = (event: PointerEvent) => {
     if (down && Math.hypot(event.clientX - down[0], event.clientY - down[1]) < 6) {
       const item = hit(event);
@@ -178,8 +195,21 @@ export function mountGraph(host: HTMLDivElement, select: (id: string) => void, h
         }
         node.position.copy(point);
         node.userData.title = label;
+        if (type !== 'evidence' && !labels.has(key)) {
+          const span = document.createElement('span');
+          span.className = css.nodeLabel;
+          span.style.setProperty('--c', colors[type] ?? '#c9c3b3');
+          host.append(span);
+          labels.set(key, span);
+        }
+        const span = labels.get(key);
+        if (span) span.textContent = label;
       }
-      for (const [key, node] of nodes) if (!keep.has(key)) { scene.remove(node); nodes.delete(key); }
+      for (const [key, node] of nodes) if (!keep.has(key)) { scene.remove(node); nodes.delete(key); labels.get(key)?.remove(); labels.delete(key); }
+      // Labels stay readable only while the graph is small enough to label every record.
+      for (const span of labels.values()) span.hidden = ordered.length > 28;
+      extent = Math.max(1.5, ...[...nodes.values()].map(node => node.position.length()));
+      if (!interacted && !focus) reset();
       if (rows.length) {
         edges.dispose();
         edges = new THREE.BufferGeometry();
@@ -205,6 +235,8 @@ export function mountGraph(host: HTMLDivElement, select: (id: string) => void, h
       selected = id;
       const node = nodes.get(id);
       node?.scale.setScalar(1.45);
+      halo.visible = Boolean(node);
+      if (node) halo.position.copy(node.position);
       if (focusCamera && node) focus = node.position.clone();
       schedule();
     },
@@ -214,6 +246,9 @@ export function mountGraph(host: HTMLDivElement, select: (id: string) => void, h
       document.removeEventListener('visibilitychange', schedule);
       controls.dispose();
       geometry.dispose();
+      halo.geometry.dispose();
+      halo.material.dispose();
+      labels.forEach(span => span.remove());
       edges.dispose();
       edgeMaterial.dispose();
       pulseGeometry.dispose();
